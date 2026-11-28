@@ -247,6 +247,11 @@ const TABLE_SORT_MARK_SCALE: f32 = 0.8;
 /// An LED's dot is this many body text sizes square.
 pub(crate) const LED_TEXT_SIZES: f32 = 1.1;
 
+/// **One word space as a share of the body text size** for an LED's row: the width of the space
+/// between the dot's label and its state word (#91). The shipped face is monospace at 0.6 of its size
+/// per glyph, and a space is one glyph, so two words in a sentence stand this far apart.
+pub(crate) const LED_WORD_SPACE: f32 = 0.6;
+
 /// The text size an LED is drawn at, in logical px with the player's text scale: the body's, or
 /// the `step` of [`GooeySkin::type_scale`] a [`LedSize`] names.
 pub(crate) fn led_text_px(skin: &GooeySkin, step: Option<usize>) -> f32 {
@@ -295,7 +300,7 @@ pub enum Density {
 
 /// **An LED dot's halo** ([`GooeySkin::led_glow`]): how far a glowing dot's light reaches past it.
 ///
-/// **The default is a whisper** — a two-to-three pixel breath at the dot's edge — because the halo
+/// **The default** is what the owner approved on the diamond in the status bar (alpha 0.3, blur 0.5) — because the halo
 /// is decoration: the dot's fill, frame and silhouette already say which of the four states it is,
 /// and a light bright enough to read as a lamp outshines the words beside it (owner, 2026-11-28:
 /// "the glow should be super subtle to near none").
@@ -333,7 +338,7 @@ impl LedGlow {
 
 impl Default for LedGlow {
     fn default() -> Self {
-        Self { blur: 0.25, spread: 0.0, alpha: 0.12, pulse_max: 0.85 }
+        Self { blur: 0.5, spread: 0.0, alpha: 0.3, pulse_max: 0.85 }
     }
 }
 
@@ -4425,7 +4430,12 @@ fn restyle(
             }
             Role::Led => {
                 next.align_items = AlignItems::Center;
-                next.column_gap = Val::Px(skin.gap * 0.5);
+                // **A word space between the label and its state word** (#91,
+                // `feedback-1794277800603`): the row holds the dot, the label and the word, and one gap
+                // served all three. Between the dot and a word `gap * 0.5` reads as separation; between
+                // two words it reads as none, and `Agent` and `off` drew as `Agentoff`. The advance of
+                // this face's space is what separates two words in a sentence, so that is the gap.
+                next.column_gap = Val::Px(skin.text_size * skin.text_scale * LED_WORD_SPACE);
             }
             Role::LedDot => {
                 let side =

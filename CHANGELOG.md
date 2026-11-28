@@ -4,6 +4,10 @@
 
 ### Changed
 
+- **An LED's label and its state word are two words (`Role::Led`'s gap, G-80).** One gap served the
+  dot, the label and the word, so `Agent` and `off` drew as `Agentoff` (the debug command's
+  `feedback-1794277800603`). The row's gap is now one word space for an LED's text size.
+
 - **An LED's halo is the skin's to set, and defaults to a whisper (`GooeySkin::led_glow`, #91).** The
   glow was four constants in `led.rs`, so the owner's "super subtle to near none" took a release that
   still read too bright. `LedGlow { blur, spread, alpha, pulse_max }` is the control; the default is
