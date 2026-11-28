@@ -4434,8 +4434,11 @@ fn restyle(
                 // `feedback-1794277800603`): the row holds the dot, the label and the word, and one gap
                 // served all three. Between the dot and a word `gap * 0.5` reads as separation; between
                 // two words it reads as none, and `Agent` and `off` drew as `Agentoff`. The advance of
-                // this face's space is what separates two words in a sentence, so that is the gap.
-                next.column_gap = Val::Px(skin.text_size * skin.text_scale * LED_WORD_SPACE);
+                // this face's space is what separates two words in a sentence, so that is the gap —
+                // **at the LED's own size**, which [`LedSize`] may put a rung above the body text, or the
+                // space closes up again on a large light and the word crowds it.
+                let px = led_text_px(skin, parent.and_then(|p| p.led_size)) / skin.text_scale;
+                next.column_gap = Val::Px(px * LED_WORD_SPACE);
             }
             Role::LedDot => {
                 let side =
