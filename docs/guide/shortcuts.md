@@ -46,7 +46,7 @@ fn run(keys: Res<ButtonInput<KeyCode>>) {
 
 ## Show every chord: hold a modifier
 
-A tooltip teaches a chord to the player who waits for it. `ShortcutBadges` teaches it to the one who does not: while a modifier is held, every widget with a chord shows it on a badge (ExposeHK, Malacria et al., CHI 2013), so the place a command is already known by becomes the chord to learn.
+A tooltip teaches a chord to the player who waits for it. `ShortcutBadges` teaches it to the one who does not: while the reveal is held (a modifier by default, or the key a game names), every widget with a chord shows it on a badge (ExposeHK, Malacria et al., CHI 2013), so the place a command is already known by becomes the chord to learn.
 
 ```rust
 fn setup(mut commands: Commands) {
