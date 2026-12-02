@@ -3500,7 +3500,7 @@ fn restyle(
         // The disc is the panel's ground; an item rests on a button's fill and the highlighted
         // one is lit like a selected tab, two cues by luminance and not by hue.
         Role::Radial => Some(skin.surface),
-        Role::RadialSlot => Some(if owner.disabled {
+        Role::RadialSlot => Some(if owner.disabled || state.disabled {
             skin.surface
         } else if state.selected {
             skin.accent
@@ -5917,7 +5917,7 @@ fn restyle(
         // An item's label is drawn on the accent fill when it is the highlighted one.
         Role::RadialText => {
             let parent = parent.unwrap_or_default();
-            let color = if owner.disabled {
+            let color = if owner.disabled || parent.disabled {
                 skin.text_muted
             } else if parent.selected {
                 skin.accent_text

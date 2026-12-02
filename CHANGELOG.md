@@ -1,5 +1,18 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- **A radial's slice a host disables, and the label on it, are drawn dimmed (#132).** `InteractionDisabled`
+  on a single `Role::RadialSlot` (not on the whole radial) was read by neither of its two rules: the
+  fill stayed the raised fill of its neighbours and the label kept `text`, so a disabled slice looked
+  live. The fill is now `surface` and the label `text_muted` when the slice or the radial is disabled;
+  a host's `Selected` on a slice is the `accent` fill under an `accent_text` label, as the
+  highlighted item always was. Tests:
+  `tests/radial_states.rs::a_lit_slice_is_the_accent_and_a_disabled_one_the_dim_surface_in_the_default_skin`
+  and `…::in_the_editors_skin`.
+
 ## [0.66.0] - 2026-11-27
 
 ### Added
