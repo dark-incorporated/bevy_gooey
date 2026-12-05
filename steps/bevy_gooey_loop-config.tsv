@@ -95,3 +95,4 @@ pass	at	host	seconds	model	think	build_jobs	test_threads
 395	2026-11-27T23:51Z	big	3887	ollama-cloud/deepseek-v4.1-flash:1017	high	3	4
 396	2026-12-05T15:13Z	big	65	ollama-cloud/deepseek-v4.1-flash:1017	high	3	4
 397	2026-12-05T15:14Z	big	6	ollama-cloud/deepseek-v4.1-flash:1017	high	3	4
+398	2026-12-05T15:25Z	big	621	ollama-cloud/deepseek-v4.1-flash:1017	high	3	4
