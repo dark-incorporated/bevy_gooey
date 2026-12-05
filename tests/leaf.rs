@@ -2,9 +2,10 @@
 //!
 //! `bevy_gooey` is a game-UI kit: a skin, widgets, navigation and feedback any game can take. It
 //! takes `bevy` (a trimmed feature set), `accesskit` and, behind its `serde` feature, `serde` for
-//! the skin as data and, behind its `markdown` feature, `pulldown-cmark` for the Markdown view, and
-//! it must never name a game, a game's camera or a game's states. (`ron` is a
-//! dev-dependency of the tests, outside the table this scan reads.)
+//! the skin as data, behind its `markdown` feature, `pulldown-cmark` for the Markdown view, and
+//! behind its `views` feature, `serde_json` for the one value type a view's props, a source's answer
+//! and a verb's arguments share, and it must never name a game, a game's camera or a game's states.
+//! (`ron` is a dev-dependency of the tests, outside the table this scan reads.)
 //!
 //! The source scan below forbids more than crate names: `MainCamera` is there because a UI kit
 //! extracted from a game is tempted to name the game's camera, and the family's dialog kit once did.
@@ -14,7 +15,14 @@
 use std::path::{Path, PathBuf};
 
 /// Everything this crate is allowed to depend on.
-const ALLOWED_DEPS: &[&str] = &["bevy", "serde", "accesskit", "pulldown-cmark"];
+const ALLOWED_DEPS: &[&str] = &[
+    "bevy",
+    "serde",
+    "accesskit",
+    "pulldown-cmark",
+    // The value type of a view's props, sources and verb arguments, behind `views`.
+    "serde_json",
+];
 
 /// Crate and type names that would mean the boundary has been crossed: a physics engine, the
 /// editor, a particular game, or a particular game's camera.
