@@ -4,6 +4,15 @@
 
 ### Added
 
+- **A view follows its sources: `add_view_source`, `when`, `for`, `class_by` (#135).** With the `views`
+  feature, `app.add_view_source("area_name", system)` registers a source, and `ViewSet::Bind` patches
+  each live view whose source answered a different value or whose `ViewWords` changed: bound and
+  formatted text on the same entity, `when` by spawning or despawning the node, `for` with a `key` by
+  keyed diff (kept keys keep their entities, order follows the list), `class_by`, `mark_bind` and
+  `anchor`. A path that answers nothing draws `⟨path⟩` and is logged once. `check` refuses an unknown
+  source, an `item` outside a `for`, a `for` without a `key` and a `!Format` whose arguments and
+  `{placeholder}`s differ; plural words are `<key>.one` and `<key>.other`. Tests:
+  `tests/a_bound_list_follows_its_source.rs`, `tests/a_view_binding_reads_the_state_it_names.rs`.
 - **A screen as data: `ViewDef`, `ViewRoot` and `check` (#134).** Behind the new `views` feature a
   `ViewDef` (JSON or YAML) names catalogue widgets by function name with their props, words, ids, classes
   and unit marks, `GooeyViewPlugin` spawns it under a `ViewRoot` with a `ViewNodeOrigin` path on every

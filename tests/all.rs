@@ -5,7 +5,9 @@
 //! `Cargo.toml`), so a test is `all::<file>::<name>`. A new file in `tests/` is declared here, or
 //! `every_test_file_is_a_module` fails: an undeclared file is never compiled and its tests never run.
 
+mod a_bound_list_follows_its_source;
 mod a_table_fills_the_height_it_is_given;
+mod a_view_binding_reads_the_state_it_names;
 mod a_view_naming_an_unknown_widget_is_refused;
 mod a_view_spawns_the_tree_it_names;
 mod access;

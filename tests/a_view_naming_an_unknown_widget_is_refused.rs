@@ -9,7 +9,8 @@ use bevy_gooey::*;
 use serde_json::json;
 
 fn problems_of(json: serde_json::Value) -> Vec<ViewProblem> {
-    let registry = ViewRegistry::gooey();
+    let mut registry = ViewRegistry::gooey();
+    registry.source("tools_state");
     check(&view(json), &registry, &ViewWords::default())
 }
 

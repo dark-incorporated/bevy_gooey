@@ -475,8 +475,9 @@ pub use tree::{Tree, TreeNode, TreeToggled, TreeWrap, tree_by_input, update_tree
 pub use type_select::{TypeSelectGroup, TypedPrefix};
 #[cfg(feature = "views")]
 pub use view::{
-    ClassBy, GooeyViewPlugin, VIEW_VERSION, ViewAction, ViewDef, ViewDefs, ViewNode,
-    ViewNodeOrigin, ViewProblem, ViewRegistry, ViewRoot, ViewSpawnCtx, ViewText, ViewWords, check,
+    ClassBy, GooeyViewPlugin, VIEW_VERSION, ViewAction, ViewApp, ViewDef, ViewDefs, ViewNode,
+    ViewNodeOrigin, ViewProblem, ViewRegistry, ViewRoot, ViewSet, ViewSpawnCtx, ViewText,
+    ViewWords, check,
 };
 pub use widgets::{
     ToggleChip, aspect_image, band, binding, button, button_box, button_row, card_grid, cell,

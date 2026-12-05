@@ -50,6 +50,47 @@ The path is the one the tool shows the author, and the answer carries what a cor
 A binding is a path, not an expression.
 `{"Bind": "a + b"}` is refused with "a binding is a path: add a source or a verb in Rust".
 
+## Sources and paths
+
+A view shows data by naming a source, never by computing.
+`app.add_view_source("tools_state", |tools: Res<Tools>| json!({ "title": tools.title, "items": tools.items }))` registers a system that answers a `serde_json::Value`.
+A source id is one identifier, `<area>_<name>`.
+
+A binding is a path: `<root>(.<field>|[<index>])*`.
+The root is a source id, or `item` inside a `for` (the innermost item).
+`tools_state.items[0].name` reads the first item's name.
+Literal values exist only in `props`, `with` and `{"Glyph": ..}`.
+Bindings exist only in `{"Bind": ..}`, `{"Format": {args}}`, `when`, `for`, `key`, `anchor`, `value`, `mark_bind`, `class_by` and a verb's `bind`.
+
+Each frame, in `ViewSet::Bind` in `Update`, the sources the live views name run once.
+A view whose source answered a different value, or whose words changed, is patched in place:
+
+- **Text.** `{"Bind": path}` and `{"Format": {"word": k, "args": {name: path}}}` write the node's own `Text`, or the first `Text` below it that is not a view node, on the same entity.
+- **`when`.** A bool path: the node is spawned while it is true and despawned when it is not, and it comes back in its own place among its siblings.
+- **`for` and `key`.** A list path: the node is the container and its `children` are the template, repeated once per item.
+  `key` is `item.<field>`, the item's identity: a kept key keeps its entities, a new key spawns, a gone key despawns, and the order follows the list.
+  Each repeated node carries the key in `ViewNodeOrigin::item_key`.
+- **`class_by`.** `{"path": p, "cases": {"ok": "good", "bad": "alarm"}}`: the node's classes are its literal `class` plus the case for the bound value.
+  A value with no case adds none and is logged once.
+- **`mark_bind`.** A data mark name to a path: the mark is set from the value when it changes.
+- **`anchor`.** A path to an entity (its `Entity::to_bits` as a number): the node rides it as a `WorldAnchor`, and loses it when the path answers nothing.
+
+A path that answers nothing at run time draws the stub `⟨tools_state.items[2].name⟩`, so it shows in a still, and is logged once per path.
+It never panics and never draws an empty string.
+
+## Words
+
+`ViewWords` maps `area.key` to text and the host fills it.
+A change to it re-resolves every `Word` and `Format` text.
+A word with plural forms is stored as `<key>.one` and `<key>.other`; `{"Format": {"word": k, "args": {"count": path}}}` takes `.one` when the count is 1 and `.other` otherwise, when the word has no text of its own.
+`check` compares each `Format` argument with the word's `{placeholder}`s in both directions: an argument the word does not use and a placeholder with no argument are both problems.
+
+## What check also requires
+
+- A node with `when`, `on_press` or `on_change`, and each child of a node with `for`, needs an `id`, because it comes and goes and its id names it.
+- A node with `for` needs a `key`.
+- A path whose root is not a registered source (the nearest ones are named), or `item` outside a `for`, is refused.
+
 ## The registry
 
 `ViewRegistry::gooey()` holds the catalogue's constructors that a view can carry the arguments of: the layout parts (`screen`, `panel`, `row`, `column`, `row_with`, `placed`, `sized`, ...), the words (`heading`, `label`, `button`, `chip`, `tag`, ...), the value widgets (`toggle`, `slider`, `choice`, `select`, `text_input`, `number_field`, `color_field`, `binding`, `meter`, `led`, ...) and the containers (`section`, `split`, `list`).
