@@ -480,12 +480,12 @@ pub use view::{
     ViewText, ViewWords, check,
 };
 pub use widgets::{
-    ToggleChip, aspect_image, band, binding, button, button_box, button_row, card_grid, cell,
-    check_item, chip, choice, color_field, column, column_with, combobox, command_palette,
-    context_menu, count_text, cover, dialog, dock, edge_tab, fill_column, fill_region,
-    fill_region_with, fill_text, fill_text_with, glyph_button, heading, hold_button, icon,
-    icon_button, image_box, interface_size, label, label_with, led, list, list_row, menu, menu_bar,
-    menu_item, menu_title, meter, motion_row, notification_center, number_field, overlay,
+    ToggleChip, aspect_image, band, binding, button, button_box, button_box_with, button_row,
+    card_grid, cell, check_item, chip, choice, color_field, column, column_with, combobox,
+    command_palette, context_menu, count_text, cover, dialog, dock, edge_tab, fill_column,
+    fill_region, fill_region_with, fill_text, fill_text_with, glyph_button, heading, hold_button,
+    icon, icon_button, image_box, interface_size, label, label_with, led, list, list_row, menu,
+    menu_bar, menu_item, menu_title, meter, motion_row, notification_center, number_field, overlay,
     pad_style, panel, placed, placed_at, plain_button, popover, popover_modal, primary_button,
     progress, prompt, prompts, prompts_at, quiet_chip, quiet_list_row, radial, radio_item, row,
     row_with, screen, scrim, scroll_region, scroll_viewport, section, select, separator,

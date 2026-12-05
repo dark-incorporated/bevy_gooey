@@ -32,6 +32,11 @@ impl Select {
         Self { options }
     }
 
+    #[cfg(feature = "views")]
+    pub(crate) fn set_options(&mut self, options: Vec<String>) {
+        self.options = options;
+    }
+
     /// The options, in the order they were given.
     pub fn options(&self) -> &[String] {
         &self.options

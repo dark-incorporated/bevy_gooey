@@ -29,7 +29,7 @@ use crate::binding::{
 use crate::card::Card;
 use crate::choice::{
     ChoiceCount, ChoiceValue, StepBy, arrow_on_click, arrow_on_press, choice_on_activate,
-    choice_on_key_input, choice_on_move, choice_self_update,
+    choice_on_key_input, choice_on_move, choice_option, choice_self_update,
 };
 use crate::color::{
     ColorSwatch, ColorValue, SwatchHalf, color_on_key_input, color_on_text, color_self_update,
@@ -921,6 +921,33 @@ pub fn button_box() -> impl Bundle {
     )
 }
 
+/// A [`button_box`] with the gap and [`RowLayout`](crate::RowLayout) of a [`row_with`]: a card that is a button, a
+/// picture over three lines stretched a card wide, is one bundle with `direction: Some(FlexDirection::Column)` and
+/// `align: Some(AlignItems::Stretch)`. The layout is a component beside the box, so it stands where a patched `Node`
+/// cannot: in a `children![..]` list. Everything else is [`button_box`]'s, **including that it puts
+/// `Role::ButtonText` on nothing**.
+///
+/// ```
+/// # use bevy::prelude::*;
+/// # use bevy_gooey::*;
+/// # fn ui(mut commands: Commands) {
+/// commands.spawn((
+///     button_box_with(
+///         0.5,
+///         RowLayout {
+///             direction: Some(FlexDirection::Column),
+///             align: Some(AlignItems::Stretch),
+///             ..default()
+///         },
+///     ),
+///     children![fill_text("agent_view"), count_text("12 problems")],
+/// ));
+/// # }
+/// ```
+pub fn button_box_with(gap: f32, layout: crate::RowLayout) -> impl Bundle {
+    (button_box(), crate::LayoutGap(gap), layout)
+}
+
 /// The screen's one main action ("Create", "Start", "Save"): a [`button`] filled with
 /// [`crate::GooeySkin::accent`] and labelled in [`crate::GooeySkin::accent_text`] at rest, so a
 /// first-time player sees the one thing to press. Under the pointer it is
@@ -1352,27 +1379,12 @@ pub fn choice<S: Into<String>>(
                         },
                         Role::ChoiceCell,
                         Pickable::IGNORE,
-                        Children::spawn(SpawnIter(options.into_iter().enumerate().map(
-                            move |(index, text)| {
-                                (
-                                    Node {
-                                        grid_row: GridPlacement::start(1),
-                                        grid_column: GridPlacement::start(1),
-                                        justify_self: JustifySelf::Center,
-                                        ..default()
-                                    },
-                                    Text::new(text),
-                                    ONE_LINE,
-                                    Role::ChoiceOption,
-                                    Pickable::IGNORE,
-                                    if index == selected {
-                                        Visibility::Inherited
-                                    } else {
-                                        Visibility::Hidden
-                                    },
-                                )
-                            },
-                        ))),
+                        Children::spawn(SpawnIter(
+                            options
+                                .into_iter()
+                                .enumerate()
+                                .map(move |(index, text)| choice_option(text, index == selected),)
+                        )),
                     ),
                     choice_arrow(1),
                 ],

@@ -4,6 +4,14 @@
 
 ### Added
 
+- **Views register `context_menu`, `button_box_with`, a `text_input` hint, a `label` role and bound options (#140).**
+  With the `views` feature, five things the editor's project page drew through marks and host widgets are said in a view.
+  `context_menu` is a menu panel whose children are the view's menu rows.
+  `button_box_with(gap, layout)` (also a function of the catalogue) is a `button_box` with a `RowLayout`, registered with the props of `row_with`.
+  `text_input` takes a `hint` prop, a word key shown while the field is empty and rewritten when the word changes.
+  `label` takes a `role` prop (`Label`, `ButtonText`, `ChipText`, `TabText`, `MenuText`).
+  `choice` and `select` take `options` as a path to a list of strings beside `props.options`, one of the two; a changed list replaces the option nodes, a select's filter list and the count.
+  `ViewRegistry::word_prop` and `ViewRegistry::options` register the same for a host's own widgets, and `ChoiceProps::options` is now an `Option`.
 - **An `on_change` verb is told whether the change is final (#138).** With the `views` feature, the
   args of an `on_change` verb gain `is_final`, a JSON bool, beside `value`: the `is_final` of the
   `ValueChange` that fired it, so a slider-driven row can write once at the end of a drag instead of
