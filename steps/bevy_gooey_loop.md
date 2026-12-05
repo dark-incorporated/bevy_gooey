@@ -8,7 +8,6 @@ From [`bevy_gooey_loop-audit.tsv`](bevy_gooey_loop-audit.tsv): commits on main, 
 
 | pass | at | commits | unpushed | package_files | released | docs_files | demo_files | missing |
 |---|---|---|---|---|---|---|---|---|
-| 384 | 2026-11-27T18:26Z | 0 | 0 | 0 | - | 0 | 0 | nothing shipped |
 | 385 | 2026-11-27T18:28Z | 0 | 0 | 0 | - | 0 | 0 | nothing shipped |
 | 386 | 2026-11-27T18:30Z | 0 | 0 | 0 | - | 0 | 0 | nothing shipped |
 | 387 | 2026-11-27T18:32Z | 0 | 0 | 0 | - | 0 | 0 | nothing shipped |
@@ -20,6 +19,7 @@ From [`bevy_gooey_loop-audit.tsv`](bevy_gooey_loop-audit.tsv): commits on main, 
 | 396 | 2026-12-05T15:13Z | 0 | 0 | 0 | - | 0 | 0 | nothing shipped |
 | 397 | 2026-12-05T15:14Z | 0 | 0 | 0 | - | 0 | 0 | nothing shipped |
 | 398 | 2026-12-05T15:25Z | 0 | 0 | 0 | - | 0 | 0 | nothing shipped |
+| 399 | 2026-12-05T15:25Z | 0 | 0 | 0 | - | 0 | 0 | nothing shipped |
 
 ## How each configuration did
 
@@ -30,41 +30,41 @@ host       model                        think    jobs  threads  passes  mean min
 big        anthropic/claude-sonnet-5-5  high     8     8            11      41.7        36.4
 big        anthropic/claude-sonnet-5-5  high     6     4            34      31.9        28.5
 big        anthropic/claude-sonnet-5-5  high     3     4             8      37.0        33.9
-big        ollama-cloud/deepseek-v4.1-flash:1017 high     3     4            44      17.4         0.5
+big        ollama-cloud/deepseek-v4.1-flash:1017 high     3     4            45      17.0         0.5
 ```
 
 ## The last 12 passes
 
 ```text
-12 pass(es), 1740 steps, 3.7 h of pass time
+12 pass(es), 1730 steps, 3.5 h of pass time
 
 category                       hours  share  steps  mean s
-model                           1.47  39.6%    802     6.6
-wait: other                     1.34  36.1%     65    74.3
-cargo test                      0.32   8.6%     33    34.8
-shell                           0.17   4.7%    592     1.1
-cargo build                     0.12   3.1%     29    14.4
-homestill                       0.08   2.3%     31     9.8
-remote wait                     0.06   1.5%      5    41.1
+wait: other                     1.34  38.0%     65    74.3
+model                           1.29  36.5%    792     5.9
+cargo test                      0.32   9.0%     33    34.8
+shell                           0.17   4.9%    592     1.1
+cargo build                     0.12   3.3%     29    14.4
+homestill                       0.08   2.4%     31     9.8
+remote wait                     0.06   1.6%      5    41.1
 cargo publish                   0.04   1.1%      7    20.5
-phase mark                      0.03   0.8%     24     4.7
+phase mark                      0.03   0.9%     24     4.7
 cargo clippy                    0.02   0.6%      3    26.5
 push gate                       0.02   0.6%     10     7.6
-git                             0.02   0.5%     54     1.3
+git                             0.02   0.6%     54     1.3
 github                          0.01   0.3%     29     1.3
 web                             0.00   0.1%      2     7.8
 read files                      0.00   0.1%     38     0.2
 
 phase                          hours  share  steps  mean s
-research                        0.64  17.1%    336     6.8
-orient                          0.61  16.4%    134    16.4
-gate                            0.55  14.9%     94    21.2
-prove                           0.48  13.0%    378     4.6
-build                           0.46  12.4%    294     5.6
-bugs                            0.42  11.4%    273     5.6
-log                             0.32   8.6%     68    16.9
-choose                          0.13   3.5%    111     4.3
-ship                            0.10   2.7%     48     7.4
+research                        0.64  18.0%    336     6.8
+gate                            0.55  15.6%     94    21.2
+prove                           0.48  13.6%    378     4.6
+build                           0.46  13.0%    294     5.6
+orient                          0.43  12.2%    124    12.5
+bugs                            0.42  12.0%    273     5.6
+log                             0.32   9.0%     68    16.9
+choose                          0.13   3.7%    111     4.3
+ship                            0.10   2.8%     48     7.4
 
 slowest single steps
   pass  392     332s  bg    shell                bg_13 completed: for i in $(seq 1 55); do if grep -q 'GATE DONE' /tmp/g116/gate.log; then 
@@ -87,10 +87,10 @@ slowest single steps
 ## Every pass recorded
 
 ```text
-115 pass(es), 26173 steps, 66.4 h of pass time
+116 pass(es), 26174 steps, 66.4 h of pass time
 
 category                       hours  share  steps  mean s
-model                          25.32  38.1%  11989     7.6
+model                          25.32  38.1%  11990     7.6
 wait: other                    12.29  18.5%    626    70.7
 wait: gate                      9.91  14.9%     74   482.3
 cargo test                      4.62   7.0%    794    20.9
@@ -107,7 +107,7 @@ cargo clippy                    0.28   0.4%     98    10.4
 homestill                       0.26   0.4%    173     5.5
 
 phase                          hours  share  steps  mean s
-orient                         21.03  31.7%   5424    14.0
+orient                         21.03  31.7%   5425    14.0
 prove                          10.76  16.2%   5299     7.3
 build                          10.63  16.0%   5791     6.6
 gate                           10.35  15.6%   1604    23.2
