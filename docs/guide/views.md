@@ -108,12 +108,15 @@ A verb id is `<area>_<name>`.
 ```
 
 `on_press` fires on gooey's `Activate`, and `on_change` on gooey's `ValueChange` (every one, the non-final ones included).
-The args are the action's `with` merged with its resolved `bind`, and for `on_change` also `value`, the new value as JSON.
+The args are the action's `with` merged with its resolved `bind`, and for `on_change` also `value`, the new value as JSON, and `is_final`, a JSON bool: the `is_final` of the `ValueChange` that fired the verb.
+A slider says `false` for each step of a drag and `true` once at its end (a click on its rail is final on release); a toggle's change is `true`.
+A verb that wants only the last change returns early when `is_final` is `false`; it does not read the source for it, and a slider-driven row writes once a drag, not once a pixel.
+A press verb's args have no `is_final`.
 An `Err` is logged with `warn!`, naming the view, the node's path and the verb; the node stays wired.
 
 An input widget (`text_input`, `text_area`, `text_area_fill`, `number_field`, `slider`, `toggle`, `choice`) may bind a `value` path.
 The value is shown when the source's value changes, never while the person types, so a typed character is not overwritten until the source says something different.
-`check` refuses an unknown verb (the nearest names are listed), a `value` on a widget that is not an input and a `value` with no `on_change`.
+`check` refuses an unknown verb (the nearest names are listed), a `value` on a widget that is not an input, a `value` with no `on_change`, and a `with` or `bind` key called `is_final` on an `on_change`, which the engine's argument would shadow.
 
 ## Hot respawn and the state it carries
 
