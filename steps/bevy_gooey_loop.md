@@ -8,7 +8,6 @@ From [`bevy_gooey_loop-audit.tsv`](bevy_gooey_loop-audit.tsv): commits on main, 
 
 | pass | at | commits | unpushed | package_files | released | docs_files | demo_files | missing |
 |---|---|---|---|---|---|---|---|---|
-| 385 | 2026-11-27T18:28Z | 0 | 0 | 0 | - | 0 | 0 | nothing shipped |
 | 386 | 2026-11-27T18:30Z | 0 | 0 | 0 | - | 0 | 0 | nothing shipped |
 | 387 | 2026-11-27T18:32Z | 0 | 0 | 0 | - | 0 | 0 | nothing shipped |
 | 388 | 2026-11-27T18:44Z | 0 | 0 | 0 | - | 0 | 0 | nothing shipped |
@@ -20,6 +19,7 @@ From [`bevy_gooey_loop-audit.tsv`](bevy_gooey_loop-audit.tsv): commits on main, 
 | 397 | 2026-12-05T15:14Z | 0 | 0 | 0 | - | 0 | 0 | nothing shipped |
 | 398 | 2026-12-05T15:25Z | 0 | 0 | 0 | - | 0 | 0 | nothing shipped |
 | 399 | 2026-12-05T15:25Z | 0 | 0 | 0 | - | 0 | 0 | nothing shipped |
+| 400 | 2026-12-05T15:25Z | 0 | 0 | 0 | - | 0 | 0 | nothing shipped |
 
 ## How each configuration did
 
@@ -30,7 +30,7 @@ host       model                        think    jobs  threads  passes  mean min
 big        anthropic/claude-sonnet-5-5  high     8     8            11      41.7        36.4
 big        anthropic/claude-sonnet-5-5  high     6     4            34      31.9        28.5
 big        anthropic/claude-sonnet-5-5  high     3     4             8      37.0        33.9
-big        ollama-cloud/deepseek-v4.1-flash:1017 high     3     4            45      17.0         0.5
+big        ollama-cloud/deepseek-v4.1-flash:1017 high     3     4            46      16.6         0.5
 ```
 
 ## The last 12 passes
@@ -87,10 +87,10 @@ slowest single steps
 ## Every pass recorded
 
 ```text
-116 pass(es), 26174 steps, 66.4 h of pass time
+117 pass(es), 26175 steps, 66.4 h of pass time
 
 category                       hours  share  steps  mean s
-model                          25.32  38.1%  11990     7.6
+model                          25.32  38.1%  11991     7.6
 wait: other                    12.29  18.5%    626    70.7
 wait: gate                      9.91  14.9%     74   482.3
 cargo test                      4.62   7.0%    794    20.9
@@ -107,7 +107,7 @@ cargo clippy                    0.28   0.4%     98    10.4
 homestill                       0.26   0.4%    173     5.5
 
 phase                          hours  share  steps  mean s
-orient                         21.03  31.7%   5425    14.0
+orient                         21.03  31.7%   5426    14.0
 prove                          10.76  16.2%   5299     7.3
 build                          10.63  16.0%   5791     6.6
 gate                           10.35  15.6%   1604    23.2
