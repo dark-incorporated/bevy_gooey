@@ -6,6 +6,8 @@
 //! `every_test_file_is_a_module` fails: an undeclared file is never compiled and its tests never run.
 
 mod a_table_fills_the_height_it_is_given;
+mod a_view_naming_an_unknown_widget_is_refused;
+mod a_view_spawns_the_tree_it_names;
 mod access;
 mod anchor;
 mod badges;
@@ -132,6 +134,7 @@ mod tooltip_delay;
 mod tree;
 mod type_select;
 mod type_select_group;
+mod view_support;
 
 /// The files in `tests/` and the `mod` lines above are the same set.
 #[test]

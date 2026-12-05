@@ -38,6 +38,10 @@ readme-example = []
 # `pulldown-cmark` (MIT, no default features, so no HTML renderer and no command line) and drawn in the
 # skin's type scale. `bevy_gooey::markdown` is its engine-free parse: `images`, `links`, `outline`.
 markdown = ["dep:pulldown-cmark"]
+# `bevy_gooey::view`: a panel as a YAML tree of registered widgets (`ViewDef`), spawned by `ViewRoot`,
+# bound to Rust sources by path, with Rust verbs for what a button does. `serde_json::Value` is the
+# one type a source returns and a widget's props arrive as.
+views = ["serde", "dep:serde_json"]
 
 [dependencies]
 # The umbrella with defaults off. The widgets need bevy_ui + bevy_text, Bevy's headless widgets and
@@ -63,6 +67,8 @@ accesskit = "0.24"
 # The CommonMark parser behind the `markdown` feature. No default features: the HTML renderer and the
 # command-line tool are not needed, and it builds for wasm32 like the rest of the crate.
 pulldown-cmark = { version = "0.13", default-features = false, optional = true }
+# The value type of a view's props, sources and verb arguments, behind the `views` feature.
+serde_json = { version = "1", optional = true }
 
 # **Tests and examples only.** The gallery needs a window, an event loop and a renderer, so it takes the
 # full umbrella here, where it cannot reach a consumer's dependency graph. `ron` round-trips the skin in

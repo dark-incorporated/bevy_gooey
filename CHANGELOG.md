@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Added
+
+- **A screen as data: `ViewDef`, `ViewRoot` and `check` (#134).** Behind the new `views` feature a
+  `ViewDef` (JSON or YAML) names catalogue widgets by function name with their props, words, ids, classes
+  and unit marks, `GooeyViewPlugin` spawns it under a `ViewRoot` with a `ViewNodeOrigin` path on every
+  node, and `check` returns a `ViewProblem` for each wrong widget, prop, word, id, class or mark by its
+  path, with the nearest and the valid names, before anything is spawned. `ViewRegistry::gooey()`
+  registers the catalogue's constructors whose arguments are data; a host registers its own. Tests:
+  `tests/a_view_spawns_the_tree_it_names.rs`, `tests/a_view_naming_an_unknown_widget_is_refused.rs`.
+
 ### Fixed
 
 - **A radial's slice a host disables, and the label on it, are drawn dimmed (#132).** `InteractionDisabled`

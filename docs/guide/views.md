@@ -1,0 +1,75 @@
+# Views
+
+A view is a screen written as data: a tree of the catalogue's widgets, their props, their words and the classes a style sheet styles them by.
+It is read from JSON or YAML (or any serde format), checked, and spawned as ordinary gooey widgets.
+A tool can then change a panel without a rebuild of the program.
+The module is behind the `views` feature, which brings in `serde_json` for the props.
+
+```rust
+fn chrome(mut defs: ResMut<ViewDefs>, mut commands: Commands) -> Result {
+    let def: ViewDef = serde_json::from_str(r#"{
+        "version": 1,
+        "root": { "widget": "panel", "class": "tools", "children": [
+            { "widget": "heading", "text": { "Glyph": "Tools" } },
+            { "widget": "button", "id": "run", "text": { "Glyph": "Run" } }
+        ] }
+    }"#)?;
+    defs.0.insert("tools".into(), def);
+    commands.spawn(ViewRoot { view: "tools".into() });
+    Ok(())
+}
+```
+
+Add `GooeyViewPlugin` beside `GooeyPlugins`.
+It is not part of `GooeyPlugins`, because a host that does not read views should not pay for them.
+
+## The shape of a view
+
+- **`ViewDef { version, root }`.** `version` is `VIEW_VERSION`; another number is refused.
+- **`ViewNode`.** `widget` names a catalogue constructor by its function name (`row`, `label`, `toggle`).
+  `props` are its arguments as a map, `text` its words, `id` the node's name (unique in the view, in the `class` form: lower case, digits and dashes), `class` the `StyleClass` names, `mark` the unit marks the host registered, and `children` the nodes below it.
+- **`ViewText`.** `{"Glyph": "Run"}` is the words as written.
+  `{"Word": "tools.title"}` is a word looked up in `ViewWords`, which is where a language lives.
+- **`ViewRoot { view }`.** The entity that mounts a view.
+  The view's root node is its only child, so a rebuilt view keeps the mount.
+
+Every spawned node carries `ViewNodeOrigin { view, path }`.
+The path is where the node is in the file, such as `root.children[1]`, which is also how a problem names it.
+
+## A view is checked before it is spawned
+
+`check(&def, &registry, &words)` returns every `ViewProblem { path, message, nearest, valid }`; an empty list means the view can be spawned.
+The spawner calls it first and, if anything is wrong, logs each problem and spawns nothing: a half-built screen is never shown.
+The path is the one the tool shows the author, and the answer carries what a correction needs:
+
+- an unknown **widget** names the five nearest registered names (`buton` → `button`) and lists all valid ones;
+- an unknown **prop** is named by its own path (`root.children[1].props.gapp`), because the props structs refuse fields they do not know;
+- an unknown **word** gives the nearest words and the words of the same area (`tools.titel` → `tools.title`);
+- a bad `id`, `class` or `mark`, a repeated `id`, a text on a widget that takes none (and the reverse), and a path that is not written as a path are refused at their own path.
+
+A binding is a path, not an expression.
+`{"Bind": "a + b"}` is refused with "a binding is a path: add a source or a verb in Rust".
+
+## The registry
+
+`ViewRegistry::gooey()` holds the catalogue's constructors that a view can carry the arguments of: the layout parts (`screen`, `panel`, `row`, `column`, `row_with`, `placed`, `sized`, ...), the words (`heading`, `label`, `button`, `chip`, `tag`, ...), the value widgets (`toggle`, `slider`, `choice`, `select`, `text_input`, `number_field`, `color_field`, `binding`, `meter`, `led`, ...) and the containers (`section`, `split`, `list`).
+`widget_names()` lists them.
+A constructor that needs a Rust value (a picture handle, a table's rows, a list of cards) is not in it: the host registers its own widget over the data it has.
+
+```rust
+registry.text_widget("score", |commands, props: &ScoreProps, ctx| {
+    commands.insert(label(format!("{}: {}", ctx.text(), props.points)));
+});
+registry.mark::<Dimmed>("dimmed");
+```
+
+`widget` registers a widget that takes no text, `text_widget` one that must have it.
+The props struct is any `Deserialize` type; give it `#[serde(deny_unknown_fields)]` so a misspelt prop is refused.
+`slot(name, fn)` says which entity inside a container receives the view's children: a section's body, a split's panes (one child each), a list's rows.
+A widget with no slot holds its children itself.
+A host's own registry is inserted before the plugin; if none is there the plugin inserts `ViewRegistry::gooey()`.
+
+## Style comes from the sheet
+
+A view carries class names, never colours or sizes.
+The nodes are styled by the host's `StyleSheet` ([style sheets](style-sheets.md)), and `class` is inserted after the widget so the sheet sees the node as the widget made it.
