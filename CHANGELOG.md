@@ -4,6 +4,12 @@
 
 ### Added
 
+- **An `on_change` verb is told whether the change is final (#138).** With the `views` feature, the
+  args of an `on_change` verb gain `is_final`, a JSON bool, beside `value`: the `is_final` of the
+  `ValueChange` that fired it, so a slider-driven row can write once at the end of a drag instead of
+  once a pixel. A press verb's args are unchanged. `check` refuses a `with` or `bind` key called
+  `is_final` on an `on_change`, since the engine's argument would shadow it. This replaces the
+  guide's rule that a verb which wants only the last change reads the source.
 - **Verbs, inputs and a respawn that keeps the person's place (#136).** With the `views` feature,
   `app.add_view_verb("area_name", system)` registers a system that takes a `ViewCall { node, args }`;
   a node's `on_press` (gooey's `Activate`) and `on_change` (`ValueChange`, with `value` added) call

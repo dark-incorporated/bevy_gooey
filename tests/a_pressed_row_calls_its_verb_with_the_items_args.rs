@@ -144,7 +144,7 @@ fn a_changed_input_calls_its_verb_with_the_value_and_shows_the_one_it_is_bound_t
     assert_eq!(calls.len(), 1);
     assert_eq!(
         calls[0].args,
-        args(json!({ "field": "name", "value": "Bo" }))
+        args(json!({ "field": "name", "value": "Bo", "is_final": true }))
     );
 
     app.world_mut().resource_mut::<Tools>().0 = json!({ "name": "Cy" });

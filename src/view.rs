@@ -845,6 +845,19 @@ impl Checker<'_> {
                 for (name, bound) in &action.bind {
                     self.check_path(format!("{path}.{field}.bind.{name}"), bound, in_for);
                 }
+                if field == "on_change" {
+                    for (key, named) in [
+                        ("with", action.with.contains_key(FINAL_ARGUMENT)),
+                        ("bind", action.bind.contains_key(FINAL_ARGUMENT)),
+                    ] {
+                        if named {
+                            self.problem(
+                                format!("{path}.{field}.{key}.{FINAL_ARGUMENT}"),
+                                format!("`{FINAL_ARGUMENT}` would be shadowed: the engine passes it to an `on_change` verb"),
+                            );
+                        }
+                    }
+                }
             }
         }
         if node.value.is_some() {
@@ -1096,7 +1109,8 @@ pub trait ViewApp {
 pub struct ViewCall {
     /// The node that was pressed or changed.
     pub node: Entity,
-    /// The action's `with` merged with its resolved `bind`, plus `value` for an `on_change`.
+    /// The action's `with` merged with its resolved `bind`, plus `value` and `is_final` for an
+    /// `on_change`.
     pub args: Map<String, Value>,
 }
 
@@ -1199,7 +1213,8 @@ fn view_press(event: On<Activate>, calls: Query<&ViewCalls>, mut commands: Comma
     });
 }
 
-/// A node's `on_change`: gooey's `ValueChange` on it, its value added to the args as `value`.
+/// A node's `on_change`: gooey's `ValueChange` on it, its value added to the args as `value` and its
+/// `is_final` as `is_final`.
 fn view_change<T: Serialize + Send + Sync + 'static>(
     event: On<ValueChange<T>>,
     calls: Query<&ViewCalls>,
@@ -1212,6 +1227,7 @@ fn view_change<T: Serialize + Send + Sync + 'static>(
     match serde_json::to_value(&event.value) {
         Ok(value) => {
             args.insert(CHANGE_ARGUMENT.to_owned(), value);
+            args.insert(FINAL_ARGUMENT.to_owned(), Value::Bool(event.is_final));
         }
         Err(error) => {
             warn!("bevy_gooey: a changed value cannot be given to verb `{verb}`: {error}");
@@ -1228,6 +1244,10 @@ fn view_change<T: Serialize + Send + Sync + 'static>(
 
 /// The argument an `on_change` verb receives the new value in.
 const CHANGE_ARGUMENT: &str = "value";
+
+/// The argument an `on_change` verb receives the change's `is_final` in: a slider says `false` for each
+/// step of a drag and `true` once at its end, so a verb that wants only the last change tests it.
+const FINAL_ARGUMENT: &str = "is_final";
 
 /// Where the engine's view systems run.
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
