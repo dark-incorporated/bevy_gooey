@@ -91,6 +91,54 @@ A word with plural forms is stored as `<key>.one` and `<key>.other`; `{"Format":
 - A node with `for` needs a `key`.
 - A path whose root is not a registered source (the nearest ones are named), or `item` outside a `for`, is refused.
 
+## Verbs and inputs
+
+What a button does stays Rust.
+`app.add_view_verb("tools_open", |In(call): In<ViewCall>, mut tools: ResMut<Tools>| { ...; Ok(()) })` registers a system that takes a `ViewCall { node, args }` and answers `Result<(), String>`.
+A verb id is `<area>_<name>`.
+
+```yaml
+- widget: button
+  id: row
+  text: !Bind item.name
+  on_press:
+    verb: tools_open
+    with: { mode: edit }
+    bind: { item_id: item.id }
+```
+
+`on_press` fires on gooey's `Activate`, and `on_change` on gooey's `ValueChange` (every one, the non-final ones included).
+The args are the action's `with` merged with its resolved `bind`, and for `on_change` also `value`, the new value as JSON.
+An `Err` is logged with `warn!`, naming the view, the node's path and the verb; the node stays wired.
+
+An input widget (`text_input`, `text_area`, `text_area_fill`, `number_field`, `slider`, `toggle`, `choice`) may bind a `value` path.
+The value is shown when the source's value changes, never while the person types, so a typed character is not overwritten until the source says something different.
+`check` refuses an unknown verb (the nearest names are listed), a `value` on a widget that is not an input and a `value` with no `on_change`.
+
+## Hot respawn and the state it carries
+
+Changing a view's entry in `ViewDefs` respawns every `ViewRoot` of it.
+A definition that fails `check` is logged and refused, and the view stays as it was.
+A respawn waits while a drag or a hold is in progress, then happens.
+
+The respawn carries the state a person entered, by node `id` (and, in a `for`, by item key).
+It copies each carried component to the new node of the same `id`.
+The focus goes to the new node that holds the old focus's `id`.
+A node that binds a `value` carries nothing: its source says what it shows.
+
+Every `derive(Component)` and `derive(Resource)` type in this crate is classified by `tests/every_gooey_state_is_classified.rs`, which fails when a new one is not.
+The classes:
+
+| Class | Meaning | Types |
+| --- | --- | --- |
+| Carried | Person-entered state on a node. It is copied to the new node of the same id. | `ScrollPosition`, `Selected`, `Checked`, `SliderValue`, `InputFocus`, `TextInputValue`, `SplitFraction`, `TabsValue`, `SectionOpen`, `ChoiceValue`, `ToggleGroupValue`, `NumberValue`, `RadialValue`, `ColorValue`, `BindingValue`, `CardSelection`, `ComboValue`, `TableSort`, `TableSelection`, `TableCursor`, `TableWidths` |
+| Waits | A gesture in progress. The respawn waits until it ends. | `DragState`, `HoldState`, `HoldProgress` |
+| Owned | State the node's own widget holds and rebuilds. A respawn resets it. | `ComboListOpen`, `ComboField`, `Dialog`, `Capturing`, `CommandPalette`, `TextEditing`, `SplitSaved`, `SplitGrab`, `CodeEditor`, `CodeFind`, `ColorPicker`, `MenuOpen`, `NumberGrab` |
+| Outlives | A resource. It is not on a node, so a respawn does not touch it. | every other `derive(Resource)` type |
+| Not state | Look, wiring or a cache. Nothing a person entered. | every other `derive(Component)` type |
+
+`CARRIED_STATE` lists the names in the Carried row, and a test holds it to this table.
+
 ## The registry
 
 `ViewRegistry::gooey()` holds the catalogue's constructors that a view can carry the arguments of: the layout parts (`screen`, `panel`, `row`, `column`, `row_with`, `placed`, `sized`, ...), the words (`heading`, `label`, `button`, `chip`, `tag`, ...), the value widgets (`toggle`, `slider`, `choice`, `select`, `text_input`, `number_field`, `color_field`, `binding`, `meter`, `led`, ...) and the containers (`section`, `split`, `list`).

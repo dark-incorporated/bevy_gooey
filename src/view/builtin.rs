@@ -611,4 +611,34 @@ fn containers(r: &mut ViewRegistry) {
         insert(e, list(p.rows, Children::spawn(())))
     })
     .slot("list", list_rows);
+    // The inputs: the widgets a node may bind a `value` to.
+    for name in ["text_input", "text_area", "text_area_fill"] {
+        r.input(name, |commands, value| {
+            let text = value.as_str().ok_or("a text input shows a string")?;
+            commands.insert(TextInputValue(text.to_owned()));
+            Ok(())
+        });
+    }
+    r.input("number_field", |commands, value| {
+        let number = value.as_f64().ok_or("a number field shows a number")?;
+        commands.insert(NumberValue(number as f32));
+        Ok(())
+    })
+    .input("slider", |commands, value| {
+        let number = value.as_f64().ok_or("a slider shows a number")?;
+        commands.insert(bevy::ui_widgets::SliderValue(number as f32));
+        Ok(())
+    })
+    .input("toggle", |commands, value| {
+        match value.as_bool().ok_or("a toggle shows true or false")? {
+            true => commands.insert(Checked),
+            false => commands.remove::<Checked>(),
+        };
+        Ok(())
+    })
+    .input("choice", |commands, value| {
+        let index = value.as_u64().ok_or("a choice shows an option index")?;
+        commands.insert(ChoiceValue(index as usize));
+        Ok(())
+    });
 }

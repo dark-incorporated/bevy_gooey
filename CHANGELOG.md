@@ -4,6 +4,16 @@
 
 ### Added
 
+- **Verbs, inputs and a respawn that keeps the person's place (#136).** With the `views` feature,
+  `app.add_view_verb("area_name", system)` registers a system that takes a `ViewCall { node, args }`;
+  a node's `on_press` (gooey's `Activate`) and `on_change` (`ValueChange`, with `value` added) call
+  it with `with` merged with the resolved `bind`, and an `Err` is logged with the view, node path
+  and verb. An input widget may bind a `value`. `check` refuses an unknown verb, a `value` on a
+  widget that is not an input and a `value` with no `on_change`. A changed `ViewDefs` entry respawns
+  its roots, waiting while a drag or a hold is in progress, and carries by node `id` the state in
+  `CARRIED_STATE` (scroll, typed text, split, selection, focus, open sections, tab and choice values
+  and the rest); `tests/every_gooey_state_is_classified.rs` classifies every component and resource
+  of the crate and `docs/guide/views.md` holds the table.
 - **A view follows its sources: `add_view_source`, `when`, `for`, `class_by` (#135).** With the `views`
   feature, `app.add_view_source("area_name", system)` registers a source, and `ViewSet::Bind` patches
   each live view whose source answered a different value or whose `ViewWords` changed: bound and

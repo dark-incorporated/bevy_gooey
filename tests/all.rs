@@ -6,6 +6,8 @@
 //! `every_test_file_is_a_module` fails: an undeclared file is never compiled and its tests never run.
 
 mod a_bound_list_follows_its_source;
+mod a_pressed_row_calls_its_verb_with_the_items_args;
+mod a_respawned_view_keeps_its_scroll_and_typed_text;
 mod a_table_fills_the_height_it_is_given;
 mod a_view_binding_reads_the_state_it_names;
 mod a_view_naming_an_unknown_widget_is_refused;
@@ -43,6 +45,7 @@ mod dock_reorder;
 mod double_press;
 mod drag;
 mod elevation;
+mod every_gooey_state_is_classified;
 mod field_problem;
 mod frames;
 mod hold;

@@ -18,12 +18,20 @@ use std::sync::Arc;
 use bevy::ecs::system::EntityCommands;
 use bevy::ecs::system::SystemId;
 use bevy::ecs::world::CommandQueue;
+use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::prelude::*;
+use bevy::ui::{Checked, Selected};
+use bevy::ui_widgets::{Activate, ValueChange};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::style_sheet::{StyleClass, is_class_name};
+use crate::{
+    BindingValue, CardSelection, ChoiceValue, ColorValue, ComboValue, DragState, HoldProgress,
+    NumberValue, RadialValue, SectionOpen, SplitFraction, TableCursor, TableSelection, TableSort,
+    TableWidths, TabsValue, TextInputValue, ToggleGroupValue,
+};
 
 mod builtin;
 
@@ -266,7 +274,12 @@ struct WidgetEntry {
     props: PropsFn,
     build: Arc<BuildFn>,
     slot: Option<ViewSlot>,
+    /// Shows a value on an input widget; none for a widget that is not an input.
+    value: Option<ViewValueFn>,
 }
+
+/// Puts a value on an input widget (its text, its number, its switch), or says why it cannot.
+pub type ViewValueFn = fn(&mut EntityCommands, &Value) -> Result<(), String>;
 
 /// Inserts a data mark from its JSON value, or says why it cannot.
 type DataMarkFn = fn(&mut EntityCommands, &Value) -> Result<(), String>;
@@ -283,6 +296,7 @@ struct RegistryInner {
     widgets: BTreeMap<String, Arc<WidgetEntry>>,
     marks: BTreeMap<String, Arc<MarkEntry>>,
     sources: BTreeSet<String>,
+    verbs: BTreeSet<String>,
 }
 
 /// The widgets, marks, sources and verbs a view may name. Cloning it is cheap, so a system can hold
@@ -339,6 +353,7 @@ impl ViewRegistry {
                 Ok(())
             }),
             slot: None,
+            value: None,
         };
         self.inner_mut()
             .widgets
@@ -381,6 +396,43 @@ impl ViewRegistry {
             .widgets
             .insert(name.to_owned(), Arc::new(entry));
         self
+    }
+
+    /// Makes the registered widget `name` an input: a node of it may bind a `value`, which `show`
+    /// puts on the widget whenever the source's value changes. A node with a `value` needs an
+    /// `on_change`.
+    pub fn input(&mut self, name: &str, show: ViewValueFn) -> &mut Self {
+        let Some(entry) = self.inner.widgets.get(name) else {
+            error!("bevy_gooey: no widget `{name}` to make an input");
+            return self;
+        };
+        let entry = WidgetEntry {
+            value: Some(show),
+            ..(**entry).clone()
+        };
+        self.inner_mut()
+            .widgets
+            .insert(name.to_owned(), Arc::new(entry));
+        self
+    }
+
+    /// Registers a verb name: `<area>_<name>`, what `on_press` and `on_change` call.
+    /// [`ViewApp::add_view_verb`] does this and adds the system; a registry used only to [`check`] a
+    /// view names its verbs here.
+    pub fn verb(&mut self, name: &str) -> &mut Self {
+        if !is_source_id(name) {
+            error!("bevy_gooey: verb `{name}` is not registered: a verb id is <area>_<name>");
+            return self;
+        }
+        if !self.inner_mut().verbs.insert(name.to_owned()) {
+            error!("bevy_gooey: verb `{name}` is registered twice");
+        }
+        self
+    }
+
+    /// The registered verb names, in order.
+    pub fn verb_names(&self) -> Vec<&str> {
+        self.inner.verbs.iter().map(String::as_str).collect()
     }
 
     /// Registers a unit mark: a component with no data, put on a node by naming it in `mark`.
@@ -782,9 +834,34 @@ impl Checker<'_> {
         }
         for (field, action) in [("on_press", &node.on_press), ("on_change", &node.on_change)] {
             if let Some(action) = action {
+                if !self.registry.inner.verbs.contains(&action.verb) {
+                    self.unknown(
+                        format!("{path}.{field}.verb"),
+                        "verb",
+                        &action.verb,
+                        self.registry.verb_names(),
+                    );
+                }
                 for (name, bound) in &action.bind {
                     self.check_path(format!("{path}.{field}.bind.{name}"), bound, in_for);
                 }
+            }
+        }
+        if node.value.is_some() {
+            let is_input = self
+                .registry
+                .widget_entry(&node.widget)
+                .is_some_and(|entry| entry.value.is_some());
+            if !is_input {
+                self.problem(
+                    format!("{path}.value"),
+                    format!("`{}` is not an input and takes no `value`", node.widget),
+                );
+            } else if node.on_change.is_none() {
+                self.problem(
+                    format!("{path}.on_change"),
+                    "an input with a `value` needs an `on_change`: the value is shown from the source, so a change must go back to it".to_owned(),
+                );
             }
         }
         for (index, child) in node.children.iter().enumerate() {
@@ -1003,6 +1080,30 @@ pub trait ViewApp {
         id: &str,
         system: impl IntoSystem<(), Value, M> + 'static,
     ) -> &mut Self;
+
+    /// Adds the verb `id` (`<area>_<name>`): a system a node's `on_press` or `on_change` calls with
+    /// a [`ViewCall`]. What a button does stays Rust. An `Err` is logged with the view, the node's
+    /// path and the verb.
+    fn add_view_verb<M>(
+        &mut self,
+        id: &str,
+        system: impl IntoSystem<In<ViewCall>, Result<(), String>, M> + 'static,
+    ) -> &mut Self;
+}
+
+/// What a verb is called with.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ViewCall {
+    /// The node that was pressed or changed.
+    pub node: Entity,
+    /// The action's `with` merged with its resolved `bind`, plus `value` for an `on_change`.
+    pub args: Map<String, Value>,
+}
+
+/// The verb systems, by id.
+#[derive(Resource, Default)]
+struct ViewVerbs {
+    ids: HashMap<String, SystemId<In<ViewCall>, Result<(), String>>>,
 }
 
 impl ViewApp for App {
@@ -1025,7 +1126,108 @@ impl ViewApp for App {
             .insert(id.to_owned(), system_id);
         self
     }
+
+    fn add_view_verb<M>(
+        &mut self,
+        id: &str,
+        system: impl IntoSystem<In<ViewCall>, Result<(), String>, M> + 'static,
+    ) -> &mut Self {
+        let world = self.world_mut();
+        let mut registry = world.get_resource_or_insert_with(ViewRegistry::gooey);
+        if !is_source_id(id) || registry.verb_names().contains(&id) {
+            error!("bevy_gooey: verb `{id}` is not added: a verb id is a new <area>_<name>");
+            return self;
+        }
+        registry.verb(id);
+        let system_id = world.register_system(system);
+        world
+            .get_resource_or_insert_with(ViewVerbs::default)
+            .ids
+            .insert(id.to_owned(), system_id);
+        self
+    }
 }
+
+/// The verbs a node calls and the arguments they are called with, kept current by the binding pass.
+#[derive(Component, Clone, Debug, Default, PartialEq)]
+struct ViewCalls {
+    view: String,
+    path: String,
+    press: Option<(String, Map<String, Value>)>,
+    change: Option<(String, Map<String, Value>)>,
+}
+
+/// Calls the verb `verb` for the node `node`.
+fn call_verb(
+    world: &mut World,
+    calls: &ViewCalls,
+    verb: &str,
+    node: Entity,
+    args: Map<String, Value>,
+) {
+    let Some(id) = world.resource::<ViewVerbs>().ids.get(verb).copied() else {
+        warn!(
+            "bevy_gooey: view `{}` at {}: verb `{verb}` is not added",
+            calls.view, calls.path
+        );
+        return;
+    };
+    match world.run_system_with(id, ViewCall { node, args }) {
+        Ok(Ok(())) => {}
+        Ok(Err(message)) => warn!(
+            "bevy_gooey: view `{}` at {}: verb `{verb}` failed: {message}",
+            calls.view, calls.path
+        ),
+        Err(error) => warn!(
+            "bevy_gooey: view `{}` at {}: verb `{verb}` did not run: {error}",
+            calls.view, calls.path
+        ),
+    }
+}
+
+/// A node's `on_press`: gooey's `Activate` on it.
+fn view_press(event: On<Activate>, calls: Query<&ViewCalls>, mut commands: Commands) {
+    let node = event.entity;
+    let Some((verb, args)) = calls.get(node).ok().and_then(|calls| calls.press.clone()) else {
+        return;
+    };
+    commands.queue(move |world: &mut World| {
+        let Some(calls) = world.get::<ViewCalls>(node).cloned() else {
+            return;
+        };
+        call_verb(world, &calls, &verb, node, args);
+    });
+}
+
+/// A node's `on_change`: gooey's `ValueChange` on it, its value added to the args as `value`.
+fn view_change<T: Serialize + Send + Sync + 'static>(
+    event: On<ValueChange<T>>,
+    calls: Query<&ViewCalls>,
+    mut commands: Commands,
+) {
+    let node = event.source;
+    let Some((verb, mut args)) = calls.get(node).ok().and_then(|calls| calls.change.clone()) else {
+        return;
+    };
+    match serde_json::to_value(&event.value) {
+        Ok(value) => {
+            args.insert(CHANGE_ARGUMENT.to_owned(), value);
+        }
+        Err(error) => {
+            warn!("bevy_gooey: a changed value cannot be given to verb `{verb}`: {error}");
+            return;
+        }
+    }
+    commands.queue(move |world: &mut World| {
+        let Some(calls) = world.get::<ViewCalls>(node).cloned() else {
+            return;
+        };
+        call_verb(world, &calls, &verb, node, args);
+    });
+}
+
+/// The argument an `on_change` verb receives the new value in.
+const CHANGE_ARGUMENT: &str = "value";
 
 /// Where the engine's view systems run.
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -1045,6 +1247,8 @@ struct Live {
     marks: BTreeMap<String, Value>,
     /// The entity the node last rode as a [`crate::WorldAnchor`].
     anchor: Option<Entity>,
+    /// The value an input last showed.
+    value: Option<Value>,
     kids: Kids,
 }
 
@@ -1067,6 +1271,10 @@ struct ViewInstance {
     tree: Option<Live>,
     /// The bindings already said to resolve to nothing.
     warned: HashSet<String>,
+    /// A definition that failed [`check`] and was refused: not tried again until it changes.
+    refused: Option<ViewDef>,
+    /// A changed definition is waiting for a drag or a hold to end.
+    waiting: bool,
 }
 
 /// The sources a node and everything below it read.
@@ -1234,6 +1442,24 @@ impl Patcher<'_> {
         classes
     }
 
+    /// An action's `with` merged with its `bind`, resolved now.
+    fn arguments(
+        &mut self,
+        action: &ViewAction,
+        item: Option<&Value>,
+    ) -> (String, Map<String, Value>) {
+        let mut args = action.with.clone();
+        for (name, path) in &action.bind {
+            match self.lookup(path, item).cloned() {
+                Some(value) => {
+                    args.insert(name.clone(), value);
+                }
+                None => self.unresolved(path),
+            }
+        }
+        (action.verb.clone(), args)
+    }
+
     fn holder(&self, world: &World, def: &ViewNode, entity: Entity, index: usize) -> Entity {
         self.registry
             .widget_entry(&def.widget)
@@ -1284,6 +1510,18 @@ impl Patcher<'_> {
                 id: def.id.clone(),
                 item_key: item_key.map(str::to_owned),
             });
+            if def.on_press.is_some() || def.on_change.is_some() {
+                commands.insert(ViewCalls {
+                    view: ctx.view.clone(),
+                    path: path.to_owned(),
+                    ..default()
+                });
+                commands.observe(view_press);
+                commands.observe(view_change::<String>);
+                commands.observe(view_change::<f32>);
+                commands.observe(view_change::<bool>);
+                commands.observe(view_change::<usize>);
+            }
         });
         Some(Live {
             entity,
@@ -1291,6 +1529,7 @@ impl Patcher<'_> {
             classes,
             marks: BTreeMap::new(),
             anchor: None,
+            value: None,
             kids: if def.each.is_some() {
                 Kids::Each(Vec::new())
             } else {
@@ -1401,6 +1640,48 @@ impl Patcher<'_> {
                 );
             }
             node.marks.insert(name.clone(), value);
+        }
+        if def.on_press.is_some() || def.on_change.is_some() {
+            let calls = ViewCalls {
+                view: self.view.to_owned(),
+                path: path.to_owned(),
+                press: def
+                    .on_press
+                    .as_ref()
+                    .map(|action| self.arguments(action, item)),
+                change: def
+                    .on_change
+                    .as_ref()
+                    .map(|action| self.arguments(action, item)),
+            };
+            if let Some(mut current) = world.get_mut::<ViewCalls>(node.entity) {
+                current.set_if_neq(calls);
+            }
+        }
+        if let Some(bound) = &def.value {
+            match self.lookup(bound, item).cloned() {
+                None => self.unresolved(bound),
+                Some(value) if node.value.as_ref() != Some(&value) => {
+                    let show = self
+                        .registry
+                        .widget_entry(&def.widget)
+                        .and_then(|entry| entry.value);
+                    if let Some(show) = show {
+                        let mut failure = None;
+                        with_commands(world, node.entity, |commands| {
+                            failure = show(commands, &value).err();
+                        });
+                        if let Some(message) = failure {
+                            self.say_once(
+                                format!("{path}:value"),
+                                format!("at {path}: the value {value} cannot be shown: {message}"),
+                            );
+                        }
+                    }
+                    node.value = Some(value);
+                }
+                Some(_) => {}
+            }
         }
         if let Some(bound) = &def.anchor {
             let target = match self.lookup(bound, item) {
@@ -1586,10 +1867,263 @@ fn sync_instance(world: &mut World, root: Entity) {
     world.entity_mut(root).insert(instance);
 }
 
-/// Every frame: runs the sources the live views name and patches the views whose values or words
-/// changed.
+/// The type names of the components and resources a respawn carries to the new node of the same
+/// `id`. The classification of every state type is in `docs/guide/views.md` and held by
+/// `tests/every_gooey_state_is_classified.rs`.
+pub const CARRIED_STATE: &[&str] = &[
+    "ScrollPosition",
+    "Selected",
+    "Checked",
+    "SliderValue",
+    "InputFocus",
+    "TextInputValue",
+    "SplitFraction",
+    "TabsValue",
+    "SectionOpen",
+    "ChoiceValue",
+    "ToggleGroupValue",
+    "NumberValue",
+    "RadialValue",
+    "ColorValue",
+    "BindingValue",
+    "CardSelection",
+    "ComboValue",
+    "TableSort",
+    "TableSelection",
+    "TableCursor",
+    "TableWidths",
+];
+
+/// Puts a saved value back on the new node.
+type Restore = Box<dyn FnOnce(&mut EntityWorldMut) + Send + Sync>;
+
+/// Copies a component of `entity`, to be put on the new node.
+fn carry<C: Component + Clone>(world: &World, entity: Entity, into: &mut Vec<Restore>) {
+    if let Some(value) = world.get::<C>(entity).cloned() {
+        into.push(Box::new(move |node| {
+            node.insert(value);
+        }));
+    }
+}
+
+/// Every person-entered component of `entity` that [`CARRIED_STATE`] names.
+fn carried_by(world: &World, entity: Entity) -> Vec<Restore> {
+    let mut saved = Vec::new();
+    carry::<ScrollPosition>(world, entity, &mut saved);
+    carry::<Selected>(world, entity, &mut saved);
+    carry::<Checked>(world, entity, &mut saved);
+    carry::<bevy::ui_widgets::SliderValue>(world, entity, &mut saved);
+    carry::<TextInputValue>(world, entity, &mut saved);
+    carry::<SplitFraction>(world, entity, &mut saved);
+    carry::<TabsValue>(world, entity, &mut saved);
+    carry::<SectionOpen>(world, entity, &mut saved);
+    carry::<ChoiceValue>(world, entity, &mut saved);
+    carry::<ToggleGroupValue>(world, entity, &mut saved);
+    carry::<NumberValue>(world, entity, &mut saved);
+    carry::<RadialValue>(world, entity, &mut saved);
+    carry::<ColorValue>(world, entity, &mut saved);
+    carry::<BindingValue>(world, entity, &mut saved);
+    carry::<CardSelection>(world, entity, &mut saved);
+    carry::<ComboValue>(world, entity, &mut saved);
+    carry::<TableSort>(world, entity, &mut saved);
+    carry::<TableSelection>(world, entity, &mut saved);
+    carry::<TableCursor>(world, entity, &mut saved);
+    carry::<TableWidths>(world, entity, &mut saved);
+    saved
+}
+
+/// A node's identity across a respawn: its `id`, and the keys of the `for` items it is in.
+type NodeKey = (String, String);
+
+/// Visits every drawn node with its definition and its [`NodeKey`] (when it has an `id`).
+fn walk_live<'a>(
+    def: &'a ViewNode,
+    live: &'a Live,
+    items: &str,
+    visit: &mut impl FnMut(&'a ViewNode, &'a Live, Option<NodeKey>),
+) {
+    visit(
+        def,
+        live,
+        def.id.as_ref().map(|id| (id.clone(), items.to_owned())),
+    );
+    match &live.kids {
+        Kids::Plain(kids) => {
+            for (child, kid) in def.children.iter().zip(kids) {
+                if let Some(kid) = kid {
+                    walk_live(child, kid, items, visit);
+                }
+            }
+        }
+        Kids::Each(each) => {
+            for (key, groups) in each {
+                let items = format!("{items}/{key}");
+                for (child, kid) in def.children.iter().zip(groups) {
+                    if let Some(kid) = kid {
+                        walk_live(child, kid, &items, visit);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// What a respawn carries.
+#[derive(Default)]
+struct Carried {
+    nodes: HashMap<NodeKey, Vec<Restore>>,
+    focus: Option<NodeKey>,
+}
+
+/// Saves the person-entered state of every node of the view of `instance` that has an `id`.
+fn capture(world: &World, instance: &ViewInstance) -> Carried {
+    let mut carried = Carried::default();
+    let Some(tree) = &instance.tree else {
+        return carried;
+    };
+    let mut keys: HashMap<Entity, NodeKey> = HashMap::new();
+    walk_live(&instance.def.root, tree, "", &mut |def, live, key| {
+        let Some(key) = key else {
+            return;
+        };
+        // A bound `value` is the source's to say: it is shown again from the source.
+        if def.value.is_none() {
+            carried
+                .nodes
+                .insert(key.clone(), carried_by(world, live.entity));
+        }
+        keys.insert(live.entity, key);
+    });
+    // The focus goes to the node of the same id: the nearest one at or above what holds it.
+    let mut at = world.resource::<InputFocus>().get();
+    while let Some(entity) = at {
+        if let Some(key) = keys.get(&entity) {
+            carried.focus = Some(key.clone());
+            break;
+        }
+        at = world.get::<ChildOf>(entity).map(ChildOf::parent);
+    }
+    carried
+}
+
+/// Puts what [`capture`] saved on the nodes of the same id of the rebuilt view, and moves the focus
+/// to its node.
+fn restore(world: &mut World, root: Entity, mut carried: Carried) {
+    let mut nodes: Vec<(NodeKey, Entity)> = Vec::new();
+    if let Some(instance) = world.get::<ViewInstance>(root)
+        && let Some(tree) = &instance.tree
+    {
+        walk_live(&instance.def.root, tree, "", &mut |_, live, key| {
+            nodes.extend(key.map(|key| (key, live.entity)));
+        });
+    }
+    for (key, entity) in nodes {
+        if let Some(restores) = carried.nodes.remove(&key)
+            && let Ok(mut node) = world.get_entity_mut(entity)
+        {
+            for restore in restores {
+                restore(&mut node);
+            }
+        }
+        if carried.focus.as_ref() == Some(&key) {
+            world
+                .resource_mut::<InputFocus>()
+                .set(entity, FocusCause::Navigated);
+        }
+    }
+}
+
+/// Whether a gesture is in progress: a respawn waits for it to end.
+fn gesture_in_progress(world: &mut World) -> bool {
+    if world
+        .get_resource::<DragState>()
+        .is_some_and(DragState::is_dragging)
+    {
+        return true;
+    }
+    let mut holds = world.query::<&HoldProgress>();
+    holds.iter(world).any(|hold| hold.0 > 0.0)
+}
+
+/// Rebuilds the view of `root` from `def`, carrying what the person entered. A definition that
+/// fails [`check`] is refused and the view stays as it was.
+fn respawn(world: &mut World, root: Entity, def: ViewDef) {
+    let registry = world.resource::<ViewRegistry>().clone();
+    let words = ViewWords(world.resource::<ViewWords>().0.clone());
+    let problems = check(&def, &registry, &words);
+    let Some(mut instance) = world.entity_mut(root).take::<ViewInstance>() else {
+        return;
+    };
+    if !problems.is_empty() {
+        for problem in &problems {
+            error!(
+                "bevy_gooey: view `{}` at {}: {} (the view stays as it was)",
+                instance.view, problem.path, problem.message
+            );
+        }
+        instance.refused = Some(def);
+        world.entity_mut(root).insert(instance);
+        return;
+    }
+    let carried = capture(world, &instance);
+    if let Some(tree) = instance.tree.take() {
+        despawn(world, tree.entity);
+    }
+    let mut roots = BTreeSet::new();
+    source_roots(&def.root, &mut roots);
+    evaluate_sources(world, &roots);
+    instance.def = Arc::new(def);
+    instance.roots = roots;
+    instance.warned.clear();
+    instance.refused = None;
+    instance.waiting = false;
+    world.entity_mut(root).insert(instance);
+    sync_instance(world, root);
+    restore(world, root, carried);
+}
+
+/// The views whose definition in [`ViewDefs`] is not the one they were built from.
+fn stale_views(world: &mut World) -> Vec<(Entity, ViewDef)> {
+    let mut query = world.query::<(Entity, &ViewInstance)>();
+    let defs = world.resource::<ViewDefs>();
+    query
+        .iter(world)
+        .filter_map(|(entity, instance)| {
+            let wanted = defs.0.get(&instance.view)?;
+            let differs = *wanted != *instance.def && instance.refused.as_ref() != Some(wanted);
+            differs.then(|| (entity, wanted.clone()))
+        })
+        .collect()
+}
+
+/// Every frame: respawns the views whose definition changed, runs the sources the live views name
+/// and patches the views whose values or words changed.
 fn bind_views(world: &mut World) {
     let words_changed = world.resource_ref::<ViewWords>().is_changed();
+    let defs_changed = world.resource_ref::<ViewDefs>().is_changed();
+    let mut waiting = world.query::<&ViewInstance>();
+    let any_waiting = waiting.iter(world).any(|instance| instance.waiting);
+    if defs_changed || any_waiting {
+        let stale = stale_views(world);
+        if !stale.is_empty() {
+            if gesture_in_progress(world) {
+                for (entity, _) in stale {
+                    if let Some(mut instance) = world.get_mut::<ViewInstance>(entity) {
+                        instance.waiting = true;
+                    }
+                }
+            } else {
+                for (entity, def) in stale {
+                    respawn(world, entity, def);
+                }
+            }
+        } else {
+            let mut all = world.query::<&mut ViewInstance>();
+            for mut instance in all.iter_mut(world) {
+                instance.waiting = false;
+            }
+        }
+    }
     let mut query = world.query::<(Entity, &ViewInstance)>();
     let mut roots: Vec<(Entity, BTreeSet<String>)> = query
         .iter(world)
@@ -1637,6 +2171,8 @@ fn build_view(world: &mut World, root: Entity) {
         roots,
         tree: None,
         warned: HashSet::new(),
+        refused: None,
+        waiting: false,
     });
     sync_instance(world, root);
 }
@@ -1657,6 +2193,7 @@ impl Plugin for GooeyViewPlugin {
         app.init_resource::<ViewDefs>()
             .init_resource::<ViewWords>()
             .init_resource::<ViewSources>()
+            .init_resource::<ViewVerbs>()
             .world_mut()
             .get_resource_or_insert_with(ViewRegistry::gooey);
         app.add_observer(view_root_added).add_systems(
