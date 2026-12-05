@@ -136,3 +136,74 @@ fn a_view_naming_a_word_that_is_not_there_is_refused_with_the_words_of_its_area(
     assert_eq!(problems[0].nearest[0], "tools.title");
     assert_eq!(problems[0].valid, ["tools.subtitle", "tools.title"]);
 }
+
+#[test]
+fn a_node_with_when_on_press_or_on_change_needs_an_id() {
+    for field in [
+        json!({ "when": "tools_state.open" }),
+        json!({ "on_press": { "verb": "tools_run" } }),
+        json!({ "on_change": { "verb": "tools_set" } }),
+    ] {
+        let mut node = json!({ "widget": "label", "text": { "Glyph": "x" } });
+        node.as_object_mut()
+            .unwrap()
+            .extend(field.as_object().unwrap().clone());
+        let problems = problems_of(json!({
+            "version": 1,
+            "root": { "widget": "column", "children": [node] }
+        }));
+        let at_id: Vec<_> = problems
+            .iter()
+            .filter(|p| p.path == "root.children[0].id")
+            .collect();
+        assert_eq!(at_id.len(), 1, "{field}: {problems:?}");
+        assert!(
+            at_id[0].message.contains("needs an id"),
+            "{}",
+            at_id[0].message
+        );
+    }
+    // With an id the node has no id problem.
+    let problems = problems_of(json!({
+        "version": 1,
+        "root": { "widget": "label", "id": "x", "when": "tools_state.open", "text": { "Glyph": "x" } }
+    }));
+    assert!(
+        problems.iter().all(|p| !p.path.ends_with(".id")),
+        "{problems:?}"
+    );
+}
+
+#[test]
+fn a_child_of_a_for_needs_an_id_and_the_for_needs_a_key() {
+    let problems = problems_of(json!({
+        "version": 1,
+        "root": { "widget": "column", "id": "list", "for": "tools_state.items", "children": [
+            { "widget": "label", "text": { "Glyph": "a" } },
+            { "widget": "label", "id": "b", "text": { "Glyph": "b" } }
+        ] }
+    }));
+    let ids: Vec<_> = problems
+        .iter()
+        .filter(|p| p.path.ends_with(".id"))
+        .collect();
+    assert_eq!(ids.len(), 1, "{problems:?}");
+    assert_eq!(ids[0].path, "root.children[0].id");
+    let keys: Vec<_> = problems.iter().filter(|p| p.path == "root.key").collect();
+    assert_eq!(keys.len(), 1, "{problems:?}");
+    assert!(keys[0].message.contains("needs a `key`"));
+
+    // A key makes the `for` whole; a node outside a `for` needs no id.
+    let problems = problems_of(json!({
+        "version": 1,
+        "root": { "widget": "column", "for": "tools_state.items", "key": "item.id", "children": [
+            { "widget": "label", "id": "a", "text": { "Glyph": "a" } }
+        ] }
+    }));
+    assert!(
+        problems
+            .iter()
+            .all(|p| !p.path.ends_with(".id") && !p.path.ends_with(".key")),
+        "{problems:?}"
+    );
+}

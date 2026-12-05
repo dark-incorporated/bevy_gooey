@@ -589,7 +589,7 @@ impl Checker<'_> {
         }
     }
 
-    fn node(&mut self, node: &ViewNode, path: &str) {
+    fn node(&mut self, node: &ViewNode, path: &str, repeated: bool) {
         let registry = self.registry;
         let entry = registry.widget_entry(&node.widget);
         if entry.is_none() {
@@ -598,6 +598,29 @@ impl Checker<'_> {
                 "widget",
                 &node.widget,
                 registry.widget_names(),
+            );
+        }
+        if node.id.is_none() {
+            let message = if node.when.is_some()
+                || node.on_press.is_some()
+                || node.on_change.is_some()
+            {
+                Some("a node with `when`, `on_press` or `on_change` needs an id")
+            } else if repeated {
+                Some(
+                    "a child of a node with `for` needs an id: the node is repeated, and its id names each copy",
+                )
+            } else {
+                None
+            };
+            if let Some(message) = message {
+                self.problem(format!("{path}.id"), message);
+            }
+        }
+        if node.each.is_some() && node.key.is_none() {
+            self.problem(
+                format!("{path}.key"),
+                "a node with `for` needs a `key`: `item.<field>`, the item's identity",
             );
         }
         if let Some(id) = &node.id {
@@ -690,7 +713,11 @@ impl Checker<'_> {
             }
         }
         for (index, child) in node.children.iter().enumerate() {
-            self.node(child, &format!("{path}.children[{index}]"));
+            self.node(
+                child,
+                &format!("{path}.children[{index}]"),
+                node.each.is_some(),
+            );
         }
     }
 
@@ -762,7 +789,7 @@ pub fn check(def: &ViewDef, registry: &ViewRegistry, words: &ViewWords) -> Vec<V
             ),
         );
     }
-    checker.node(&def.root, "root");
+    checker.node(&def.root, "root", false);
     checker.problems
 }
 
