@@ -2,6 +2,35 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Verbs, inputs and a respawn that keeps the person's place (#136).** With the `views` feature,
+  `app.add_view_verb("area_name", system)` registers a system that takes a `ViewCall { node, args }`;
+  a node's `on_press` (gooey's `Activate`) and `on_change` (`ValueChange`, with `value` added) call
+  it with `with` merged with the resolved `bind`, and an `Err` is logged with the view, node path
+  and verb. An input widget may bind a `value`. `check` refuses an unknown verb, a `value` on a
+  widget that is not an input and a `value` with no `on_change`. A changed `ViewDefs` entry respawns
+  its roots, waiting while a drag or a hold is in progress, and carries by node `id` the state in
+  `CARRIED_STATE` (scroll, typed text, split, selection, focus, open sections, tab and choice values
+  and the rest); `tests/every_gooey_state_is_classified.rs` classifies every component and resource
+  of the crate and `docs/guide/views.md` holds the table.
+- **A view follows its sources: `add_view_source`, `when`, `for`, `class_by` (#135).** With the `views`
+  feature, `app.add_view_source("area_name", system)` registers a source, and `ViewSet::Bind` patches
+  each live view whose source answered a different value or whose `ViewWords` changed: bound and
+  formatted text on the same entity, `when` by spawning or despawning the node, `for` with a `key` by
+  keyed diff (kept keys keep their entities, order follows the list), `class_by`, `mark_bind` and
+  `anchor`. A path that answers nothing draws `⟨path⟩` and is logged once. `check` refuses an unknown
+  source, an `item` outside a `for`, a `for` without a `key` and a `!Format` whose arguments and
+  `{placeholder}`s differ; plural words are `<key>.one` and `<key>.other`. Tests:
+  `tests/a_bound_list_follows_its_source.rs`, `tests/a_view_binding_reads_the_state_it_names.rs`.
+- **A screen as data: `ViewDef`, `ViewRoot` and `check` (#134).** Behind the new `views` feature a
+  `ViewDef` (JSON or YAML) names catalogue widgets by function name with their props, words, ids, classes
+  and unit marks, `GooeyViewPlugin` spawns it under a `ViewRoot` with a `ViewNodeOrigin` path on every
+  node, and `check` returns a `ViewProblem` for each wrong widget, prop, word, id, class or mark by its
+  path, with the nearest and the valid names, before anything is spawned. `ViewRegistry::gooey()`
+  registers the catalogue's constructors whose arguments are data; a host registers its own. Tests:
+  `tests/a_view_spawns_the_tree_it_names.rs`, `tests/a_view_naming_an_unknown_widget_is_refused.rs`.
+
 ### Fixed
 
 - **A radial's slice a host disables, and the label on it, are drawn dimmed (#132).** `InteractionDisabled`

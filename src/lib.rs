@@ -139,6 +139,8 @@ pub mod markdown;
 pub mod model;
 #[cfg(feature = "testing")]
 pub mod testing;
+#[cfg(feature = "views")]
+pub mod view;
 
 mod access;
 mod access_actions;
@@ -471,6 +473,12 @@ pub use tooltip::{
 };
 pub use tree::{Tree, TreeNode, TreeToggled, TreeWrap, tree_by_input, update_trees};
 pub use type_select::{TypeSelectGroup, TypedPrefix};
+#[cfg(feature = "views")]
+pub use view::{
+    CARRIED_STATE, ClassBy, GooeyViewPlugin, VIEW_VERSION, ViewAction, ViewApp, ViewCall, ViewDef,
+    ViewDefs, ViewNode, ViewNodeOrigin, ViewProblem, ViewRegistry, ViewRoot, ViewSet, ViewSpawnCtx,
+    ViewText, ViewWords, check,
+};
 pub use widgets::{
     ToggleChip, aspect_image, band, binding, button, button_box, button_row, card_grid, cell,
     check_item, chip, choice, color_field, column, column_with, combobox, command_palette,
