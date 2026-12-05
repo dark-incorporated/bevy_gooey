@@ -68,7 +68,7 @@ the skin's sizes scale with the window, every border and every text size stays a
 
 ## A button that holds your own children
 
-`button_box()` is a focusable, hover- and press-painted `Button` with a button's frame that takes any children (a picture, two texts, a badge) and puts `Role::ButtonText` on none of them ([layout](layout.md))
+`button_box()` is a focusable, hover- and press-painted `Button` with a button's frame that takes any children (a picture, two texts, a badge) and puts `Role::ButtonText` on none of them ([layout](layout.md)); `button_box_with(gap, layout)` is the same box with a `RowLayout` and a gap, in one bundle
 
 ## Give a text its own flex
 

@@ -119,6 +119,10 @@ pub struct ViewNode {
     /// An input's shown value, as a path.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<String>,
+    /// A list path of strings: the options of a `choice` or `select`, shown whenever the source's
+    /// list changes. The literal form is `props.options`; a node has one of the two.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub options: Option<String>,
     /// What pressing the node calls.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub on_press: Option<ViewAction>,
@@ -276,10 +280,20 @@ struct WidgetEntry {
     slot: Option<ViewSlot>,
     /// Shows a value on an input widget; none for a widget that is not an input.
     value: Option<ViewValueFn>,
+    /// The props that name a word, and what puts the word's text on the widget.
+    words: Vec<(String, ViewWordFn)>,
+    /// Replaces the options of a widget that takes them (a choice); none for a widget that does not.
+    options: Option<ViewOptionsFn>,
 }
 
 /// Puts a value on an input widget (its text, its number, its switch), or says why it cannot.
 pub type ViewValueFn = fn(&mut EntityCommands, &Value) -> Result<(), String>;
+
+/// Puts the text of a word a prop names on a widget (a field's hint).
+pub type ViewWordFn = fn(&mut EntityCommands, &str);
+
+/// Replaces the options of the widget `entity` with `options`, or says why it cannot.
+pub type ViewOptionsFn = fn(&mut World, Entity, &[String]) -> Result<(), String>;
 
 /// Inserts a data mark from its JSON value, or says why it cannot.
 type DataMarkFn = fn(&mut EntityCommands, &Value) -> Result<(), String>;
@@ -354,6 +368,8 @@ impl ViewRegistry {
             }),
             slot: None,
             value: None,
+            words: Vec::new(),
+            options: None,
         };
         self.inner_mut()
             .widgets
@@ -408,6 +424,42 @@ impl ViewRegistry {
         };
         let entry = WidgetEntry {
             value: Some(show),
+            ..(**entry).clone()
+        };
+        self.inner_mut()
+            .widgets
+            .insert(name.to_owned(), Arc::new(entry));
+        self
+    }
+
+    /// Makes `prop` of the registered widget `name` a **word**: its value in `props` is a word key (as
+    /// in [`ViewText::Word`]), [`check`] refuses a key that is not in the words, and `show` puts the
+    /// word's text on the widget when it is spawned and again whenever the words change. The props
+    /// struct must declare the field, or the prop is refused as unknown.
+    pub fn word_prop(&mut self, name: &str, prop: &str, show: ViewWordFn) -> &mut Self {
+        let Some(entry) = self.inner.widgets.get(name) else {
+            error!("bevy_gooey: no widget `{name}` to give the word prop `{prop}`");
+            return self;
+        };
+        let mut entry = (**entry).clone();
+        entry.words.retain(|(known, _)| known != prop);
+        entry.words.push((prop.to_owned(), show));
+        self.inner_mut()
+            .widgets
+            .insert(name.to_owned(), Arc::new(entry));
+        self
+    }
+
+    /// Makes the registered widget `name` take its options from a source: a node of it may bind
+    /// `options` to a list of strings, which `show` puts on the widget whenever the list changes.
+    /// Such a node has `props.options` (the literal list) or `options` (the binding), never both.
+    pub fn options(&mut self, name: &str, show: ViewOptionsFn) -> &mut Self {
+        let Some(entry) = self.inner.widgets.get(name) else {
+            error!("bevy_gooey: no widget `{name}` to give bound options");
+            return self;
+        };
+        let entry = WidgetEntry {
+            options: Some(show),
             ..(**entry).clone()
         };
         self.inner_mut()
@@ -817,6 +869,45 @@ impl Checker<'_> {
         ] {
             if let Some(bound) = bound {
                 self.check_path(format!("{path}.{field}"), bound, scoped);
+            }
+        }
+        if let Some(entry) = entry {
+            for (prop, _) in &entry.words {
+                match node.props.get(prop) {
+                    None => {}
+                    Some(Value::String(key)) if !self.word_exists(key) => {
+                        self.missing_word(format!("{path}.props.{prop}"), key);
+                    }
+                    Some(Value::String(_)) => {}
+                    Some(other) => self.problem(
+                        format!("{path}.props.{prop}"),
+                        format!("`{prop}` names a word: a string key, not {other}"),
+                    ),
+                }
+            }
+        }
+        if let Some(bound) = &node.options {
+            self.check_path(format!("{path}.options"), bound, in_for);
+        }
+        if let Some(entry) = entry {
+            let literal = node.props.contains_key("options");
+            match (entry.options.is_some(), node.options.is_some(), literal) {
+                (false, true, _) => self.problem(
+                    format!("{path}.options"),
+                    format!("`{}` takes no bound `options`", node.widget),
+                ),
+                (true, true, true) => self.problem(
+                    format!("{path}.options"),
+                    "the options are `props.options` or `options`, not both",
+                ),
+                (true, false, false) => self.problem(
+                    format!("{path}.props.options"),
+                    format!(
+                        "`{}` needs its options: `props.options` (the literal list) or `options` (a path to a list of strings)",
+                        node.widget
+                    ),
+                ),
+                _ => {}
             }
         }
         if let Some(class_by) = &node.class_by {
@@ -1269,6 +1360,10 @@ struct Live {
     anchor: Option<Entity>,
     /// The value an input last showed.
     value: Option<Value>,
+    /// The text last written for each word prop.
+    words: BTreeMap<String, String>,
+    /// The options a choice last showed.
+    options: Option<Value>,
     kids: Kids,
 }
 
@@ -1314,6 +1409,7 @@ fn source_roots(node: &ViewNode, into: &mut BTreeSet<String>) {
         .chain(&node.key)
         .chain(&node.anchor)
         .chain(&node.value)
+        .chain(&node.options)
         .chain(node.class_by.iter().map(|class_by| &class_by.path))
     {
         add(path);
@@ -1550,6 +1646,8 @@ impl Patcher<'_> {
             marks: BTreeMap::new(),
             anchor: None,
             value: None,
+            words: BTreeMap::new(),
+            options: None,
             kids: if def.each.is_some() {
                 Kids::Each(Vec::new())
             } else {
@@ -1676,6 +1774,51 @@ impl Patcher<'_> {
             };
             if let Some(mut current) = world.get_mut::<ViewCalls>(node.entity) {
                 current.set_if_neq(calls);
+            }
+        }
+        let registry = self.registry;
+        if let Some(entry) = registry.widget_entry(&def.widget) {
+            for (prop, show) in &entry.words {
+                let Some(Value::String(key)) = def.props.get(prop) else {
+                    continue;
+                };
+                let text = self.words.get(key).cloned().unwrap_or_else(|| stub(key));
+                if node.words.get(prop) != Some(&text) {
+                    with_commands(world, node.entity, |commands| show(commands, &text));
+                    node.words.insert(prop.clone(), text);
+                }
+            }
+        }
+        if let Some(bound) = &def.options {
+            match self.lookup(bound, item).cloned() {
+                None => self.unresolved(bound),
+                Some(value) if node.options.as_ref() != Some(&value) => {
+                    let words: Option<Vec<String>> = value.as_array().and_then(|list| {
+                        list.iter()
+                            .map(|word| word.as_str().map(str::to_owned))
+                            .collect()
+                    });
+                    let show = registry
+                        .widget_entry(&def.widget)
+                        .and_then(|entry| entry.options);
+                    match (words, show) {
+                        (Some(words), Some(show)) => {
+                            if let Err(message) = show(world, node.entity, &words) {
+                                self.say_once(
+                                    format!("{path}:options"),
+                                    format!("at {path}: the options cannot be shown: {message}"),
+                                );
+                            }
+                        }
+                        (None, _) => self.say_once(
+                            format!("{path}:options"),
+                            format!("at {path}: `{bound}` is {value}, not a list of strings: the options stay as they were"),
+                        ),
+                        (_, None) => {}
+                    }
+                    node.options = Some(value);
+                }
+                Some(_) => {}
             }
         }
         if let Some(bound) = &def.value {

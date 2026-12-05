@@ -12,6 +12,7 @@ use bevy::ui_widgets::{Activate, ValueChange};
 use crate::model::{choice_next, choice_step};
 use crate::select::Select;
 use crate::skin::Role;
+use crate::widgets::ONE_LINE;
 
 /// Which option a [`crate::choice`] has selected: an index into its options, in the order they were
 /// given. It is the widget's state: read it to know the setting, set it to move the choice from
@@ -32,10 +33,73 @@ use crate::skin::Role;
 pub struct ChoiceValue(pub usize);
 
 /// How many options a [`crate::choice`] has: set when it is spawned and read by the widget to know
-/// where its ends are. Leave it alone; a choice's options are fixed for its life.
+/// where its ends are. Leave it alone; a choice's options are fixed for its life, except that a
+/// view's bound `options` replace them.
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq, Reflect)]
 #[reflect(Component, Default, Debug, PartialEq, Clone)]
 pub struct ChoiceCount(pub usize);
+
+/// One option of a [`crate::choice`]: its words, in the one grid cell every option shares, shown
+/// only while it is the selected one.
+pub(crate) fn choice_option(text: impl Into<String>, shown: bool) -> impl Bundle {
+    (
+        Node {
+            grid_row: GridPlacement::start(1),
+            grid_column: GridPlacement::start(1),
+            justify_self: JustifySelf::Center,
+            ..default()
+        },
+        Text::new(text),
+        ONE_LINE,
+        Role::ChoiceOption,
+        Pickable::IGNORE,
+        if shown {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        },
+    )
+}
+
+/// Replaces the options of the [`crate::choice`] or [`crate::select`] `choice`: the option nodes in
+/// its cell, its [`ChoiceCount`] and a select's own list. A value past the new last option is
+/// pulled back to it (no `ValueChange`: the game replaced the options, the player did not choose).
+/// Says why it cannot when `choice` is not a choice.
+#[cfg(feature = "views")]
+pub(crate) fn set_options(
+    world: &mut World,
+    choice: Entity,
+    options: &[String],
+) -> Result<(), String> {
+    let cell = world
+        .get::<Children>(choice)
+        .into_iter()
+        .flatten()
+        .flat_map(|&child| world.get::<Children>(child).into_iter().flatten())
+        .copied()
+        .find(|&part| world.get::<Role>(part) == Some(&Role::ChoiceCell))
+        .ok_or("the node has no option cell: it is not a choice")?;
+    let last = options.len().saturating_sub(1);
+    let value = world
+        .get::<ChoiceValue>(choice)
+        .map_or(0, |value| value.0.min(last));
+    if let Ok(mut cell) = world.get_entity_mut(cell) {
+        cell.despawn_related::<Children>();
+    }
+    for (index, text) in options.iter().enumerate() {
+        world.spawn((choice_option(text.as_str(), index == value), ChildOf(cell)));
+    }
+    if let Some(mut count) = world.get_mut::<ChoiceCount>(choice) {
+        count.set_if_neq(ChoiceCount(options.len()));
+    }
+    if let Some(mut current) = world.get_mut::<ChoiceValue>(choice) {
+        current.set_if_neq(ChoiceValue(value));
+    }
+    if let Some(mut select) = world.get_mut::<Select>(choice) {
+        select.set_options(options.to_vec());
+    }
+    Ok(())
+}
 
 /// An arrow's target on a choice: which way a click on it steps, `-1` or `1`. Part of the arrow
 /// `choice()` spawns; a game never builds one.

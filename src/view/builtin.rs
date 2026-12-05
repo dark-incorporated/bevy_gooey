@@ -255,6 +255,48 @@ pub struct TextInputProps {
     /// The text it starts with.
     #[serde(default)]
     pub value: String,
+    /// A word key (as in `{"Word": ..}`): the muted words the field shows while it is empty, as
+    /// [`TextHint`]. `check` refuses a key that is not in the words.
+    #[serde(default)]
+    pub hint: Option<String>,
+}
+
+/// The text roles a [`label`] may wear: the role decides what its colour follows. A card that is a
+/// [`button_box`] names itself in `ButtonText`, so its name reads on the pressed fill.
+#[derive(Deserialize, Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum TextRole {
+    /// [`Role::Label`]: the text colour.
+    #[default]
+    Label,
+    /// [`Role::ButtonText`]: follows the button it is in.
+    ButtonText,
+    /// [`Role::ChipText`]: follows the chip it is in.
+    ChipText,
+    /// [`Role::TabText`]: follows the tab it is in.
+    TabText,
+    /// [`Role::MenuText`]: follows the menu row it is in.
+    MenuText,
+}
+
+impl TextRole {
+    fn role(self) -> Role {
+        match self {
+            Self::Label => Role::Label,
+            Self::ButtonText => Role::ButtonText,
+            Self::ChipText => Role::ChipText,
+            Self::TabText => Role::TabText,
+            Self::MenuText => Role::MenuText,
+        }
+    }
+}
+
+/// The props of [`label`].
+#[derive(Deserialize, Debug, Default)]
+#[serde(deny_unknown_fields)]
+pub struct LabelProps {
+    /// The text role it wears; a plain label by default.
+    #[serde(default)]
+    pub role: TextRole,
 }
 
 /// The props of [`text_area`] and [`text_area_fill`].
@@ -273,8 +315,9 @@ pub struct TextAreaProps {
 #[derive(Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct ChoiceProps {
-    /// The options' words.
-    pub options: Vec<String>,
+    /// The options' words. Left out when the node binds `options` to a source.
+    #[serde(default)]
+    pub options: Option<Vec<String>>,
     /// The index of the option it starts on.
     #[serde(default)]
     pub selected: usize,
@@ -479,6 +522,12 @@ fn layout(r: &mut ViewRegistry) {
     });
     r.widget("viewport", |e, _: &NoProps, _| insert(e, viewport()));
     r.widget("button_box", |e, _: &NoProps, _| insert(e, button_box()));
+    r.widget("button_box_with", |e, p: &LayoutProps, _| {
+        insert(e, button_box_with(p.gap, p.layout()))
+    });
+    r.widget("context_menu", |e, _: &NoProps, _| {
+        insert(e, context_menu(()))
+    });
     r.widget("scroll_viewport", |e, p: &ScrollViewportProps, _| {
         insert(e, scroll_viewport(p.gap, p.gutter))
     });
@@ -501,7 +550,13 @@ fn words(r: &mut ViewRegistry) {
     r.text_widget("heading", |e, _: &NoProps, ctx| {
         insert(e, heading(ctx.text()))
     });
-    r.text_widget("label", |e, _: &NoProps, ctx| insert(e, label(ctx.text())));
+    r.text_widget("label", |e, p: &LabelProps, ctx| {
+        insert(e, label(ctx.text()));
+        // A bundle with both would carry `Role` twice: the role replaces the label's own.
+        if p.role != TextRole::Label {
+            e.insert(p.role.role());
+        }
+    });
     r.text_widget("fill_text", |e, _: &NoProps, ctx| {
         insert(e, fill_text(ctx.text()))
     });
@@ -573,6 +628,9 @@ fn values(r: &mut ViewRegistry) {
     });
     r.text_widget("text_input", |e, p: &TextInputProps, ctx| {
         insert(e, text_input(ctx.text(), p.value.clone()))
+    })
+    .word_prop("text_input", "hint", |commands, text| {
+        commands.insert(TextHint(text.to_owned()));
     });
     r.text_widget("text_area", |e, p: &TextAreaProps, ctx| {
         insert(e, text_area(ctx.text(), p.value.clone(), p.rows))
@@ -581,11 +639,27 @@ fn values(r: &mut ViewRegistry) {
         insert(e, text_area_fill(ctx.text(), p.value.clone(), p.rows))
     });
     r.text_widget("choice", |e, p: &ChoiceProps, ctx| {
-        insert(e, choice(ctx.text(), p.options.clone(), p.selected))
-    });
+        insert(
+            e,
+            choice(
+                ctx.text(),
+                p.options.clone().unwrap_or_default(),
+                p.selected,
+            ),
+        )
+    })
+    .options("choice", crate::choice::set_options);
     r.text_widget("select", |e, p: &ChoiceProps, ctx| {
-        insert(e, select(ctx.text(), p.options.clone(), p.selected))
-    });
+        insert(
+            e,
+            select(
+                ctx.text(),
+                p.options.clone().unwrap_or_default(),
+                p.selected,
+            ),
+        )
+    })
+    .options("select", crate::choice::set_options);
     r.text_widget("number_field", |e, p: &NumberFieldProps, ctx| {
         insert(e, number_field(ctx.text(), p.value, p.step, p.min..=p.max))
     });

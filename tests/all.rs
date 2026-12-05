@@ -6,10 +6,15 @@
 //! `every_test_file_is_a_module` fails: an undeclared file is never compiled and its tests never run.
 
 mod a_bound_list_follows_its_source;
+mod a_button_box_with_takes_a_layout_in_a_view;
+mod a_choice_takes_its_options_from_a_source;
+mod a_label_takes_a_text_role;
 mod a_pressed_row_calls_its_verb_with_the_items_args;
 mod a_respawned_view_keeps_its_scroll_and_typed_text;
 mod a_table_fills_the_height_it_is_given;
+mod a_text_input_hint_is_a_word;
 mod a_view_binding_reads_the_state_it_names;
+mod a_view_builds_a_context_menu;
 mod a_view_naming_an_unknown_widget_is_refused;
 mod a_view_naming_is_final_as_its_own_argument_is_refused;
 mod a_view_spawns_the_tree_it_names;

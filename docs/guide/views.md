@@ -60,7 +60,7 @@ A binding is a path: `<root>(.<field>|[<index>])*`.
 The root is a source id, or `item` inside a `for` (the innermost item).
 `tools_state.items[0].name` reads the first item's name.
 Literal values exist only in `props`, `with` and `{"Glyph": ..}`.
-Bindings exist only in `{"Bind": ..}`, `{"Format": {args}}`, `when`, `for`, `key`, `anchor`, `value`, `mark_bind`, `class_by` and a verb's `bind`.
+Bindings exist only in `{"Bind": ..}`, `{"Format": {args}}`, `when`, `for`, `key`, `anchor`, `value`, `options`, `mark_bind`, `class_by` and a verb's `bind`.
 
 Each frame, in `ViewSet::Bind` in `Update`, the sources the live views name run once.
 A view whose source answered a different value, or whose words changed, is patched in place:
@@ -144,7 +144,7 @@ The classes:
 
 ## The registry
 
-`ViewRegistry::gooey()` holds the catalogue's constructors that a view can carry the arguments of: the layout parts (`screen`, `panel`, `row`, `column`, `row_with`, `placed`, `sized`, ...), the words (`heading`, `label`, `button`, `chip`, `tag`, ...), the value widgets (`toggle`, `slider`, `choice`, `select`, `text_input`, `number_field`, `color_field`, `binding`, `meter`, `led`, ...) and the containers (`section`, `split`, `list`).
+`ViewRegistry::gooey()` holds the catalogue's constructors that a view can carry the arguments of: the layout parts (`screen`, `panel`, `row`, `column`, `row_with`, `button_box_with`, `placed`, `sized`, ...), the words (`heading`, `label`, `button`, `chip`, `tag`, ...), the value widgets (`toggle`, `slider`, `choice`, `select`, `text_input`, `number_field`, `color_field`, `binding`, `meter`, `led`, ...) and the containers (`section`, `split`, `list`, `context_menu`).
 `widget_names()` lists them.
 A constructor that needs a Rust value (a picture handle, a table's rows, a list of cards) is not in it: the host registers its own widget over the data it has.
 
@@ -159,6 +159,33 @@ registry.mark::<Dimmed>("dimmed");
 The props struct is any `Deserialize` type; give it `#[serde(deny_unknown_fields)]` so a misspelt prop is refused.
 `slot(name, fn)` says which entity inside a container receives the view's children: a section's body, a split's panes (one child each), a list's rows.
 A widget with no slot holds its children itself.
+
+Five registrations say in a view what once needed a mark or a host widget:
+
+- **`context_menu`** is a menu panel; its children are the view's `menu_item`s, `check_item`s, `radio_item`s and `separator`s.
+  It takes no props.
+  Open it as any context menu is opened: put `ContextMenu(entity)` on the thing it belongs to.
+- **`button_box_with`** is a `button_box` with the props of `row_with`: `gap`, `align`, `wrap`, `justify`, `direction` and `shrink`.
+  A card that is a button, a picture over three lines stretched a card wide, is `props: { direction: Column, align: Stretch }`.
+- **`text_input` takes a `hint` prop**, a word key: the muted words the field shows while it is empty.
+  `check` refuses a key that is not in `ViewWords` and names the nearest ones; a changed word is written to the same field.
+- **`label` takes a `role` prop**: `Label` (the default), `ButtonText`, `ChipText`, `TabText` or `MenuText`.
+  A card's name is `role: ButtonText`, so it follows the card's state; any other role is refused with the valid ones.
+- **`choice` and `select` take `options` from a source**: a path to a list of strings, as the node's own field beside `value`.
+  The options are `props.options` (a literal list) or `options` (the binding), never both and never neither, and `check` refuses a path whose source is not registered.
+  When the list changes the option nodes are replaced on the same entity, a select's filter list follows, and a value past the new last option is pulled back to it with no `ValueChange`.
+  A choice with bound options starts on its first option; bind `value` to start elsewhere.
+
+```yaml
+- widget: choice
+  id: uses
+  text: !Word new_map.uses
+  options: project_state.maps
+  value: new_map_state.uses
+  on_change: { verb: new_map_uses }
+```
+
+A host registers its own widgets the same way: `registry.word_prop("my_field", "hint", |commands, text| { ... })` makes a prop a word, and `registry.options("my_choice", |world, entity, options| { ... })` lets a node of it bind `options`.
 A host's own registry is inserted before the plugin; if none is there the plugin inserts `ViewRegistry::gooey()`.
 
 ## Style comes from the sheet

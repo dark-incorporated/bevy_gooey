@@ -179,7 +179,7 @@ Every border the skin draws is a whole number of device pixels (a 2 px line at 1
 
 ## A button that holds your children
 
-`button_box()` is a focusable button (`Activate`, hover, press, focus ring, a tab stop) that holds whatever you put in it and puts `Role::ButtonText` on none of it: a card with a picture, two texts and a badge. Use `fill_text` and `count_text` for words that follow its state; a `RowLayout` beside it sets `justify`, `align` or `direction`.
+`button_box()` is a focusable button (`Activate`, hover, press, focus ring, a tab stop) that holds whatever you put in it and puts `Role::ButtonText` on none of it: a card with a picture, two texts and a badge. Use `fill_text` and `count_text` for words that follow its state; a `RowLayout` beside it sets `justify`, `align` or `direction`, or `button_box_with(gap, layout)` puts both in one bundle (a card laid out as a column that stretches its children).
 
 ## A quiet status item you can hide
 
