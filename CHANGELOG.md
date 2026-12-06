@@ -4,6 +4,9 @@
 
 ### Added
 
+- **A respawn carries the scroll of a widget's inner scrollers (#144).**
+  With the `views` feature, a `list`'s `ScrollPosition` lives on an inner `ListView` child that has no node `id`, so a saved view file used to put every list back at the top.
+  The respawn now saves the scroll of each scrolling descendant of a node with an `id` that is not a view node, keyed by the node and its index among the node's scrollers in tree order, and puts it on the rebuilt widget's matching scroller, inside a `for` too.
 - **Views register `context_menu`, `button_box_with`, a `text_input` hint, a `label` role and bound options (#140).**
   With the `views` feature, five things the editor's project page drew through marks and host widgets are said in a view.
   `context_menu` is a menu panel whose children are the view's menu rows.

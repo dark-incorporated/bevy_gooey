@@ -128,6 +128,7 @@ The respawn carries the state a person entered, by node `id` (and, in a `for`, b
 It copies each carried component to the new node of the same `id`.
 The focus goes to the new node that holds the old focus's `id`.
 A node that binds a `value` carries nothing: its source says what it shows.
+The scrollers a widget builds for itself under a node with an `id` (a `list`'s inner `ListView`) are carried too, each keyed by its widget's node and its index among the widget's scrollers in tree order.
 
 Every `derive(Component)` and `derive(Resource)` type in this crate is classified by `tests/every_gooey_state_is_classified.rs`, which fails when a new one is not.
 The classes:

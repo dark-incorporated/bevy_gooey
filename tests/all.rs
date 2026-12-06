@@ -10,6 +10,7 @@ mod a_button_box_with_takes_a_layout_in_a_view;
 mod a_choice_takes_its_options_from_a_source;
 mod a_label_takes_a_text_role;
 mod a_pressed_row_calls_its_verb_with_the_items_args;
+mod a_respawned_list_keeps_its_inner_scroll;
 mod a_respawned_view_keeps_its_scroll_and_typed_text;
 mod a_table_fills_the_height_it_is_given;
 mod a_text_input_hint_is_a_word;

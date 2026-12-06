@@ -2131,14 +2131,46 @@ fn walk_live<'a>(
     }
 }
 
+/// The scrollers a widget builds for itself under the node of `entity`: every descendant that
+/// scrolls (its `Node::overflow` is `Scroll` on an axis) and is not a view node, in tree order.
+/// Every `Node` carries a [`ScrollPosition`], so the overflow is what tells a scroller from a node. A view node with an `id`
+/// is not entered: it carries its own state, scrollers included.
+fn inner_scrollers(world: &World, entity: Entity) -> Vec<Entity> {
+    let mut found = Vec::new();
+    let mut stack: Vec<Entity> = world
+        .get::<Children>(entity)
+        .map(|children| children.iter().rev().collect())
+        .unwrap_or_default();
+    while let Some(at) = stack.pop() {
+        let origin = world.get::<ViewNodeOrigin>(at);
+        if origin.is_some_and(|origin| origin.id.is_some()) {
+            continue;
+        }
+        let scrolls = world.get::<Node>(at).is_some_and(|node| {
+            node.overflow.x == OverflowAxis::Scroll || node.overflow.y == OverflowAxis::Scroll
+        });
+        if origin.is_none() && scrolls && world.get::<ScrollPosition>(at).is_some() {
+            found.push(at);
+        }
+        if let Some(children) = world.get::<Children>(at) {
+            stack.extend(children.iter().rev());
+        }
+    }
+    found
+}
+
 /// What a respawn carries.
 #[derive(Default)]
 struct Carried {
     nodes: HashMap<NodeKey, Vec<Restore>>,
+    /// The scroll of a widget's inner scrollers: its node's key and the scroller's index among
+    /// the widget's scrollers in tree order.
+    scrollers: HashMap<(NodeKey, usize), ScrollPosition>,
     focus: Option<NodeKey>,
 }
 
-/// Saves the person-entered state of every node of the view of `instance` that has an `id`.
+/// Saves the person-entered state of every node of the view of `instance` that has an `id`, and
+/// the scroll of the inner scrollers of its widget.
 fn capture(world: &World, instance: &ViewInstance) -> Carried {
     let mut carried = Carried::default();
     let Some(tree) = &instance.tree else {
@@ -2154,6 +2186,13 @@ fn capture(world: &World, instance: &ViewInstance) -> Carried {
             carried
                 .nodes
                 .insert(key.clone(), carried_by(world, live.entity));
+            for (index, scroller) in inner_scrollers(world, live.entity).into_iter().enumerate() {
+                if let Some(scroll) = world.get::<ScrollPosition>(scroller) {
+                    carried
+                        .scrollers
+                        .insert((key.clone(), index), scroll.clone());
+                }
+            }
         }
         keys.insert(live.entity, key);
     });
@@ -2186,6 +2225,13 @@ fn restore(world: &mut World, root: Entity, mut carried: Carried) {
         {
             for restore in restores {
                 restore(&mut node);
+            }
+        }
+        for (index, scroller) in inner_scrollers(world, entity).into_iter().enumerate() {
+            if let Some(scroll) = carried.scrollers.remove(&(key.clone(), index))
+                && let Ok(mut node) = world.get_entity_mut(scroller)
+            {
+                node.insert(scroll);
             }
         }
         if carried.focus.as_ref() == Some(&key) {
